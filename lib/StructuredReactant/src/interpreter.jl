@@ -224,6 +224,17 @@ function CC.abstract_call_known(
             CC.CallMeta(Core.Const(true), Union{}, CC.EFFECTS_TOTAL, CC.MethodResultPure())
         )
     end
+    # A declared type accepts the traced value that stands in for it. Julia would
+    # infer that the assertion always throws, and drop the code after it.
+    if f === Core.typeassert && length(arginfo.argtypes) == 3
+        value, declared = arginfo.argtypes[2], arginfo.argtypes[3]
+        if declared isa Core.Const &&
+            Reactant.traced_meets_declared_type(CC.widenconst(value), declared.val)
+            return deferred(
+                CC.CallMeta(value, Union{}, CC.EFFECTS_TOTAL, CC.NoCallInfo())
+            )
+        end
+    end
     return @invoke CC.abstract_call_known(
         interp::CC.AbstractInterpreter,
         f::Any,

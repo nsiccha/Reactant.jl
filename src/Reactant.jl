@@ -134,6 +134,30 @@ unwrapped_eltype(::TracedRNumber{T}) where {T} = T
 unwrapped_eltype(::Type{<:AbstractArray{T}}) where {T} = unwrapped_eltype(T)
 unwrapped_eltype(::AbstractArray{T}) where {T} = unwrapped_eltype(T)
 
+"""
+    traced_meets_declared_type(V, A)
+
+Whether a value of the traced type `V` satisfies a declaration of the host type `A`,
+as in `local x::Float64`, `x::AbstractVector{Float64}` or a declared return type.
+A traced number stands in for its element type, and an array of traced numbers for
+an abstract array of their element type: `TracedRNumber{Float64}` meets `Float64`
+and `AbstractFloat`, `TracedRArray{Float64,1}` meets `AbstractVector{Float64}`.
+A concrete host array type such as `Vector{Float64}` is not met.
+"""
+function traced_meets_declared_type(@nospecialize(V), @nospecialize(A))
+    (A isa Type && V isa DataType) || return false
+    if V <: TracedRNumber
+        return unwrapped_eltype(V) <: A
+    elseif V <: AbstractArray
+        E = eltype(V)
+        (E isa DataType && E <: TracedRNumber) || return false
+        N = ndims(V)
+        N isa Int || return false
+        return AbstractArray{unwrapped_eltype(E),N} <: A
+    end
+    return false
+end
+
 include("Ops.jl")
 Base.push!(no_rewrite_ancestor_modules, Ops)
 

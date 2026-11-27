@@ -454,9 +454,12 @@ function emit_builtin(fr::Frame, @nospecialize(f), args::Vector{Any}, traced::Bo
         return iteration_field(fr, args[1], args[2])
     elseif f === Core.:(===) && length(args) == 2 && any(a -> a isa Iteration, args)
         return iteration_done(fr, args[1], args[2])
-    elseif f === Core.typeassert && args[1] isa TracedRNumber
-        # A traced number stands in for its element type.
-        Reactant.unwrapped_eltype(args[1]) <: args[2] && return args[1]
+    elseif f === Core.typeassert &&
+        length(args) == 2 &&
+        Reactant.traced_meets_declared_type(Core.Typeof(args[1]), args[2])
+        # A traced number stands in for its element type, and an array of traced
+        # numbers for an abstract array of it.
+        return args[1]
     elseif f === Core.:(===) && length(args) == 2 && any(a -> a isa TracedRNumber, args)
         all(a -> a isa Number, args) && return identical(fr, args[1], args[2])
     elseif f === Core.:(===) && length(args) == 2 && any(a -> a isa TracedEnum, args)

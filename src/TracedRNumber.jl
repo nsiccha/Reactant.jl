@@ -100,6 +100,39 @@ end
 
 Base.only(A::TracedRNumber{T}) where {T} = A
 
+# Assigning to a variable with a declared type converts the value first. The traced
+# number is the value of that type inside a compiled function, as it already is for
+# the 8-bit floating-point types. A conversion that Julia checks at run time, such
+# as a floating-point number to an integer, cannot be checked while tracing.
+function converts_without_check(::Type{S}, ::Type{T}) where {S,T}
+    promote_type(S, T) === T && return true
+    T <: AbstractFloat && return S <: Real
+    return T <: Complex{<:AbstractFloat}
+end
+
+for T in Base.uniontypes(Reactant.ReactantPrimitive)
+    T <: Reactant.ReactantFloat8 && continue
+    @eval function Base.convert(::Type{$T}, x::TracedRNumber{S}) where {S}
+        S === $T && return x
+        converts_without_check(S, $T) || throw(
+            ArgumentError(
+                string(
+                    "cannot convert a traced ", S, " to ", $T, ": the conversion ",
+                    "depends on the value. Convert explicitly, with `", $T,
+                    "(x)` or a rounding function.",
+                ),
+            ),
+        )
+        return Reactant.promote_to(TracedRNumber{$T}, x)
+    end
+end
+
+function Base.convert(
+    ::Type{AbstractArray{T,N}}, x::AbstractArray{TracedRNumber{T},N}
+) where {T<:Reactant.ReactantPrimitive,N}
+    return x
+end
+
 function Base.promote_rule(::Type{TracedRNumber{T}}, ::Type{TracedRNumber{S}}) where {T,S}
     return TracedRNumber{Base.promote_type(T, S)}
 end
