@@ -643,3 +643,15 @@ convert_integer(x) = convert(Integer, x)
     @test @jit(convert_integer(number(3))) == 3
     @test_throws ArgumentError @jit(convert_integer(number(1.5)))
 end
+
+scaled_cells(x) = sum(Reactant.aos_to_soa([x[i] * i for i in eachindex(x)]))
+
+@testset "An array of many traced scalars becomes one traced array" begin
+    values = collect(range(0.0, 1.0; length=2000))
+    x = Reactant.to_rarray(values)
+    expected = sum(i * v for (i, v) in enumerate(values))
+    @test Reactant.@allowscalar(@jit(scaled_cells(x))) ≈ expected
+    grid = Reactant.to_rarray(reshape(values[1:6], 2, 3))
+    kept(x) = Reactant.aos_to_soa([x[i, j] for i in 1:2, j in 1:3])
+    @test Array(Reactant.@allowscalar(@jit(kept(grid)))) == reshape(values[1:6], 2, 3)
+end

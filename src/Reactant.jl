@@ -191,7 +191,10 @@ function aos_to_soa(x::Array{TracedRNumber{T}}) where {T}
             x[i] = promote_to(TracedRNumber{T}, 0)
         end
     end
-    return @opcall reshape(vcat(x...), size(x)...)
+    # One concatenate of the elements. Splatting them into `vcat` overflowed the
+    # stack from a few hundred elements on.
+    cells = [broadcast_to_size(v, (1,)) for v in vec(x)]
+    return @opcall reshape(@opcall(concatenate(cells, 1)), size(x)...)
 end
 
 function aos_to_soa(x::AbstractArray{<:ConcretePJRTNumber{T}}) where {T}
