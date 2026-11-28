@@ -72,15 +72,36 @@ with traced endpoints included, is rolled as `@trace for` emits it: a
 zero-based counter compared against the carried iteration count, which is
 what Enzyme's reverse pass indexes its caches by, so such loops differentiate
 for any trip count known at compile time. A loop that exits through `break`
-or `return` carries a `done` flag instead. A loop that stays on the host while its body
-emits operations, such as a scalar-indexed kernel, is unrolled into the
-program; past `UNROLL_WARNING[]` such iterations (256) a warning says so once
-and points at `@trace for`, which rolls a loop regardless.
+or `return` carries a `done` flag instead.
+
+A loop that stays on the host while its body emits operations, such as a store
+per cell of an array, is rolled too. The host runs it until `ROLL_AFTER[]` (8)
+of its iterations have emitted operations, or for one iteration when the number
+of iterations is known and at least that; a shorter loop stays unrolled. The
+iterations that follow become one counted `stablehlo.while`, for as long as they
+take the same path through the body. The loop counter enters the body as a value
+the host still adds to and compares, so the exit test, a bounds check or an
+`if i == 1` is decided for all of those iterations at once, and the first
+iteration at which a decision changes ends the loop; the host carries on from
+there and rolls again. A host integer the loop carries is such a value when it
+advances by a fixed step; any other carried host value has to stay as it is, or
+is carried as a traced value. A loop that cannot be emitted this way, for
+example one that reads a host array at the loop index, is unrolled into the
+program; past `UNROLL_WARNING[]` such iterations (256) a warning says so once,
+with the reason, and points at `@trace for`, which rolls a loop regardless.
+`ROLL_HOST_LOOPS[] = false` leaves every such loop unrolled.
+
+As in any rolled loop, host code in the body then runs once, not once per
+iteration.
 
 Because loop carries and induction variables become traced only at emission,
 a traced number stands in for its element type: intrinsics on it map to the
 `Base` operation Julia's own method computes, and objects whose type inference
-specialized on the host type are rebuilt through their constructor.
+specialized on the host type are rebuilt through their constructor. An
+immutable object whose type cannot hold the traced field, such as a
+`CartesianIndex` of traced coordinates, is kept as a stand-in: its fields are
+read as usual, indexing an array with it indexes at its coordinates, and a Base
+method that receives it is emitted from its own code.
 
 The structured IR of each method is cached on its `CodeInstance` through
 CompilerCaching.jl, so it is invalidated exactly when the inferred code is.

@@ -258,9 +258,9 @@ function emit_loop(fr::Frame, op::ForOp)
             carries = iteration(fr, op.body, carries, body_frame)
             lower += step
             count!(unrolled)
-            emitted!(attempts, emissions) && words && wanted(attempts, false) || continue
+            emitted!(attempts, emissions) && words || continue
             remaining = cld(upper - lower, step)
-            remaining >= MIN_SEGMENT || continue
+            wanted(attempts, remaining >= ROLL_AFTER[]) && remaining > 1 || continue
             rolled = roll_segment(
                 fr, op, previous, carries, remaining, Stepped(step, lower, Int)
             )

@@ -1035,14 +1035,201 @@ end
         # that Julia checks against the value is refused.
         concrete_array(u) = (local a::Vector{Float64} = u; sum(a))
         @test_throws Exception Reactant.@compile structured(concrete_array)(R(x))
-        checked(u) = (local k::Int = @allowscalar u[1]; k + 1)
+        typed_as_integer(u) = (local k::Int = @allowscalar u[1]; k + 1)
         err = try
-            Reactant.@compile structured(checked)(R(x))
+            Reactant.@compile structured(typed_as_integer)(R(x))
             nothing
         catch e
             e
         end
         @test occursin("depends on the value", sprint(showerror, err))
+    end
+
+    @testset "loops the host controls" begin
+        # Scalar indexing is allowed around the compilation, not inside the loops.
+        scalars_agree(f, cases...) = @allowscalar agrees(f, cases...)
+        whiles(f, args...) = @allowscalar length(
+            collect(eachmatch(r"stablehlo\.while", unoptimized(f, args...)))
+        )
+        cells = collect(range(0.1, 1.0; length=40))
+        matrix = reshape(collect(range(0.1, 1.0; length=60)), 12, 5)
+
+        # A store per cell carries nothing from one iteration to the next. The host
+        # runs the first iteration, and the rest is one counted loop.
+        function store_cells(u)
+            out = similar(u)
+            for i in eachindex(u)
+                out[i] = exp(u[i]) + 1
+            end
+            return out
+        end
+        @test scalars_agree(store_cells, (cells,))
+        @test whiles(store_cells, cells) == 1
+        # Without the feature every iteration is a copy of the body, as before.
+        StructuredReactant.ROLL_HOST_LOOPS[] = false
+        try
+            @test scalars_agree(store_cells, (cells,))
+            @test whiles(store_cells, cells) == 0
+        finally
+            StructuredReactant.ROLL_HOST_LOOPS[] = true
+        end
+        # A short loop stays unrolled.
+        @test whiles(store_cells, cells[1:4]) == 0
+
+        # The loop index as a `CartesianIndex`, which cannot hold a traced integer:
+        # the shape of a generated per-cell loop over one axis.
+        function store_at_indices(u)
+            out = similar(u)
+            for index in Base.Generator(CartesianIndex, only(axes(u)))
+                out[index] = 2 * u[index]
+            end
+            return out
+        end
+        @test scalars_agree(store_at_indices, (cells,))
+        @test whiles(store_at_indices, cells) == 1
+
+        # A value kept from one cell to the next, with the index it was computed at.
+        function store_kept(u, shift)
+            local kept
+            out = similar(u)
+            previous = nothing
+            first = true
+            for index in Base.Generator(CartesianIndex, only(axes(u)))
+                if first || index != previous
+                    kept = u[index] + shift
+                end
+                out[index] = kept
+                previous = index
+                first = false
+            end
+            return out
+        end
+        @test scalars_agree(store_kept, (cells, 0.5))
+        @test whiles(store_kept, cells, 0.5) == 1
+
+        # One iteration takes another path: a loop before it and one after it.
+        function store_but_one(u)
+            out = similar(u)
+            for i in eachindex(u)
+                if i == 20
+                    out[i] = 0.0
+                else
+                    out[i] = 2 * u[i]
+                end
+            end
+            return out
+        end
+        @test scalars_agree(store_but_one, (cells,))
+        @test whiles(store_but_one, cells) == 2
+
+        # `@simd` iterates with a `while` and reads the range at a checked position;
+        # the host decides the check for all iterations.
+        function simd_total(u)
+            total = 0.0
+            @simd for linear in only(axes(u))
+                total += u[CartesianIndex(linear)]^2
+            end
+            return total
+        end
+        @test scalars_agree(simd_total, (cells,))
+        @test whiles(simd_total, cells) == 1
+        simd_gradient(u) = Enzyme.gradient(Reverse, simd_total, u)[1]
+        @test host(@allowscalar Reactant.@jit structured(simd_gradient)(R(cells))) ≈
+            2 .* cells
+        store_total(u) = sum(store_cells(u))
+        store_gradient(u) = Enzyme.gradient(Reverse, store_total, u)[1]
+        @test host(@allowscalar Reactant.@jit structured(store_gradient)(R(cells))) ≈
+            exp.(cells)
+
+        # A `while` over a host counter.
+        function store_while(u)
+            out = similar(u)
+            i = 1
+            while i <= length(u)
+                out[i] = 3 * u[i]
+                i += 1
+            end
+            return out
+        end
+        @test scalars_agree(store_while, (cells,))
+        @test whiles(store_while, cells) == 1
+
+        # A host range read at the loop index stays arithmetic on the index.
+        function scaled_by_range(u)
+            out = similar(u)
+            weights = 3:(length(u) + 2)
+            for i in eachindex(u)
+                out[i] = weights[i] * u[i]
+            end
+            return out
+        end
+        @test scalars_agree(scaled_by_range, (cells,))
+        @test whiles(scaled_by_range, cells) == 1
+
+        # Each cell reads the one before it.
+        function running(u)
+            out = similar(u)
+            out[1] = u[1]
+            for i in 2:length(u)
+                out[i] = 0.5 * out[i - 1] + u[i]
+            end
+            return out
+        end
+        @test scalars_agree(running, (cells,))
+        @test whiles(running, cells) == 1
+
+        # Nested loops and a matrix cell by cell.
+        function store_nested(m)
+            out = similar(m)
+            for j in axes(m, 2), i in axes(m, 1)
+                out[i, j] = j * m[i, j]
+            end
+            return out
+        end
+        @test scalars_agree(store_nested, (matrix,))
+        function store_grid(m)
+            out = similar(m)
+            for index in CartesianIndices(m)
+                out[index] = exp(m[index])
+            end
+            return out
+        end
+        @test scalars_agree(store_grid, (matrix,))
+
+        # A traced loop index in a `CartesianIndex`, in a loop rolled for its carry.
+        function total_at_indices(u)
+            total = zero(eltype(u))
+            for i in eachindex(u)
+                total += u[CartesianIndex(i)]
+            end
+            return total
+        end
+        @test scalars_agree(total_at_indices, (cells,))
+
+        # A host array read at the loop index cannot be rolled: the loop stays
+        # unrolled, and the program is the same as without the attempt.
+        function scaled_by_table(u, table)
+            out = similar(u)
+            for i in eachindex(u)
+                out[i] = table[i] * u[i]
+            end
+            return out
+        end
+        table = collect(1.0:40.0)
+        scaled(u) = scaled_by_table(u, table)
+        @test scalars_agree(scaled, (cells,))
+        @test whiles(scaled, cells) == 0
+
+        # The unrolling warning says why the loop was not rolled.
+        threshold = StructuredReactant.UNROLL_WARNING[]
+        StructuredReactant.UNROLL_WARNING[] = 16
+        try
+            @test_logs (:warn, r"not rolled because") match_mode = :any @allowscalar(
+                Reactant.@compile structured(scaled)(R(cells))
+            )
+        finally
+            StructuredReactant.UNROLL_WARNING[] = threshold
+        end
     end
 
     @testset "redefinition" begin

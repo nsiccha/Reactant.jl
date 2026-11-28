@@ -165,7 +165,7 @@ operand(fr::Frame, x::Core.SSAValue) = fr.ssa[x.id]
 operand(fr::Frame, x::Core.Argument) = fr.arguments[x.n]
 operand(fr::Frame, x::BlockArgument) = fr.blockargs[x.id]
 operand(fr::Frame, x::Core.PiNode) = operand(fr, x.val)
-operand(::Frame, x::QuoteNode) = x.value
+operand(fr::Frame, x::QuoteNode) = x.value isa Undef ? operand(fr, x.value) : x.value
 operand(::Frame, x::GlobalRef) = getglobal(x.mod, x.name)
 # An `undef` operand is never read on its path; a number is materialized so that
 # a slot undefined in both branches of a traced `if` needs no filling.
@@ -653,6 +653,8 @@ function emit_symbolic_builtin(
         return field isa Symbol ? hasfield(x.type, field) : 1 <= field <= length(x.fields)
     elseif f === Core.:(===) && length(args) == 2
         return same(fr, args[1], args[2])
+    elseif f === Core.memoryrefnew && any(a -> a isa Induction, args)
+        throw(NotRolled("it reads or writes a host array at the loop index"))
     end
     any(a -> a isa Standin, args) && unsupported(
         fr,

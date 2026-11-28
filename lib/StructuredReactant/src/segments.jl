@@ -17,11 +17,13 @@
 "Whether loops that the host controls are rolled when their body emits operations."
 const ROLL_HOST_LOOPS = Ref(true)
 
-"Emitting host iterations before a loop without traced carries is rolled."
+"""
+A loop that the host controls is rolled once this many of its iterations have
+emitted operations, or, when the number of iterations is known beforehand, when
+at least this many are left. Shorter loops stay unrolled.
+"""
 const ROLL_AFTER = Ref(8)
 
-# A counted loop with fewer iterations left stays unrolled.
-const MIN_SEGMENT = 4
 const MAX_SEGMENT_FAILURES = 2
 const MAX_REFINEMENTS = 4
 
@@ -44,14 +46,15 @@ function emitted!(a::Attempts, emissions::Int)
     return true
 end
 
+# `rolls`: the loop would be rolled anyway, or is known to be long enough.
 function wanted(a::Attempts, rolls::Bool)
     return ROLL_HOST_LOOPS[] &&
            a.failures < MAX_SEGMENT_FAILURES &&
-           (rolls || a.emitting >= ROLL_AFTER[])
+           (rolls || a.hold || a.emitting >= ROLL_AFTER[])
 end
 
 failed!(a::Attempts) = (a.failures += 1; a.hold = false; a)
-rolled!(a::Attempts) = (a.emitting = 0; a.hold = true; a)
+rolled!(a::Attempts) = (a.hold = true; a)
 
 # What a carry is in iteration `k` of a segment.
 struct Fixed       # the same host value
@@ -305,12 +308,20 @@ function check!(ctx::Check, plan::Stepped, @nospecialize(next))
         next.step == plan.step && next.offset - next.step == plan.offset && return nothing
         next.offset - next.step == plan.offset &&
             return Stepped(next.step, plan.offset, plan.type)
+        if next.step == plan.step
+            # The body adds a constant, which is then the step.
+            added = next.offset - plan.offset
+            added == 0 && return Fixed(word(plan.offset, plan.type))
+            return Stepped(added, plan.offset, plan.type)
+        end
     end
     next isa Union{Number,Induction} || throw(
         NotRolled("an integer that it carries becomes a value of type $(hosttype(next))")
     )
-    return Pending(plan.type === Int64 ? plan.offset : reinterpret(UInt64, plan.offset))
+    return Pending(word(plan.offset, plan.type))
 end
+
+word(bits::Int64, T::DataType) = T === Int64 ? bits : reinterpret(UInt64, bits)
 
 function check!(ctx::Check, plan::Threaded, @nospecialize(next))
     collect_updates!(ctx.updates, ctx.frame, ctx.locals[plan], reify(next))
@@ -350,10 +361,7 @@ end
 # A carry after `iterations` iterations of the segment.
 function settled(fr::Frame, @nospecialize(plan), iterations::Int)
     plan isa Fixed && return plan.value
-    if plan isa Stepped
-        word = plan.offset + plan.step * iterations
-        return plan.type === Int64 ? word : reinterpret(UInt64, word)
-    end
+    plan isa Stepped && return word(plan.offset + plan.step * iterations, plan.type)
     plan isa Threaded && return plan.carry
     plan isa Composite || error("unexpected carry plan $(typeof(plan))")
     parts = Any[settled(fr, p, iterations) for p in plan.parts]

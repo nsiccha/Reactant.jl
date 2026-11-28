@@ -101,6 +101,7 @@ end
 # use the cached source. Cleanup reads globals in the traced program's `world`.
 function structure(ir::CC.IRCode, method::Method, mi::Core.MethodInstance, world::UInt)
     ir = strip_exception_handling!(ir, world)
+    ir = quote_loop_entries!(ir)
     sci = try
         StructuredIRCode(ir)
     catch err
@@ -112,6 +113,42 @@ function structure(ir::CC.IRCode, method::Method, mi::Core.MethodInstance, world
         )
     end
     return Code(sci, method, mi.sparam_vals)
+end
+
+# IRStructurizer 0.7 takes a loop variable that enters the loop as `nothing`, or
+# unassigned, for one without an entry value, and rejects the loop. Quoted, the
+# `nothing` is a value like any other, and the unassigned entry an `Undef`. Julia
+# leaves an unassigned entry out of the phi, or lists it without a value.
+function quote_loop_entries!(ir::CC.IRCode)
+    for (b, block) in enumerate(ir.cfg.blocks)
+        any(>=(b), block.preds) || continue   # a loop header has a back edge
+        for i in block.stmts
+            phi = ir.stmts[i][:stmt]
+            phi isa Core.PhiNode || continue
+            edges, values = copy(phi.edges), copy(phi.values)
+            unassigned = QuoteNode(Undef(CC.widenconst(ir.stmts[i][:type])))
+            changed = false
+            for k in eachindex(edges)
+                edges[k] < b || continue
+                if !isassigned(values, k)
+                    values[k] = unassigned
+                elseif values[k] === nothing
+                    values[k] = QuoteNode(nothing)
+                else
+                    continue
+                end
+                changed = true
+            end
+            for pred in block.preds
+                (pred < b && !(pred in edges)) || continue
+                push!(edges, Int32(pred))
+                push!(values, unassigned)
+                changed = true
+            end
+            changed && setstmt!(ir, i, Core.PhiNode(edges, values))
+        end
+    end
+    return ir
 end
 
 # Traced Bool arguments are admitted as host Bools, as leaf results are; the

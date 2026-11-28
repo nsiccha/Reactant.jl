@@ -14,7 +14,10 @@ prepare_operand(x::Core.SSAValue) = PreparedOperand(SSA, x.id, nothing)
 prepare_operand(x::Core.Argument) = PreparedOperand(ARGUMENT, x.n, nothing)
 prepare_operand(x::BlockArgument) = PreparedOperand(BLOCK_ARGUMENT, x.id, nothing)
 prepare_operand(x::Core.PiNode) = prepare_operand(x.val)
-prepare_operand(x::QuoteNode) = PreparedOperand(LITERAL, 0, x.value)
+function prepare_operand(x::QuoteNode)
+    x.value isa Undef && return prepare_operand(x.value)
+    return PreparedOperand(LITERAL, 0, x.value)
+end
 prepare_operand(x::GlobalRef) = PreparedOperand(GLOBAL, 0, x)
 prepare_operand(x::Undef) = PreparedOperand(UNDEFINED, 0, x)
 
