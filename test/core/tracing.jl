@@ -610,6 +610,9 @@ end
 Base.getindex(x::WrappedFunction) = x.f
 apply_wrapped(x) = ((g, v) -> g(v)).(WrappedFunction(sin), x)
 
+# The range of a traced number's type, read from the number, as `eps(x)` is.
+wide_float(x) = floatmax(x) > floatmax(Float32) ? 2x : 3x
+
 construct_same(x) = sum(Float64.((x, x)))
 construct_wider(n) = Float64(n) / 2
 construct_checked(x) = Int(x)
@@ -656,6 +659,7 @@ construct_checked(x) = Int(x)
     @test @jit(construct_same(number(1.5))) ≈ 3.0
     @test @jit(construct_wider(number(3))) ≈ 1.5
     @test_throws ArgumentError @jit(construct_checked(number(1.5)))
+    @test @jit(wide_float(number(1.5))) ≈ 3.0
 end
 
 @testset "An immutable Ref is a zero-dimensional broadcast operand" begin

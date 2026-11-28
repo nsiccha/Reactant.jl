@@ -40,6 +40,8 @@ Base.typemax(x::TracedRNumber{T}) where {T} = typemax(typeof(x))
 
 Base.floatmin(::Type{Reactant.TracedRNumber{T}}) where {T} = floatmin(T)
 Base.floatmax(::Type{Reactant.TracedRNumber{T}}) where {T} = floatmax(T)
+Base.floatmin(x::TracedRNumber{T}) where {T} = floatmin(typeof(x))
+Base.floatmax(x::TracedRNumber{T}) where {T} = floatmax(typeof(x))
 
 function Base.nextfloat(x::TracedRNumber{T}) where {T<:AbstractFloat}
     return @opcall next_after(x, typemax(x))
