@@ -29,6 +29,8 @@ end
 # An `IdDict`: storing into a `Dict{Type}` compiles once per signature.
 const RESOLUTIONS = IdDict{Any,Resolution}()
 const RESOLUTIONS_LOCK = ReentrantLock()
+# Leaves resolved to their own code, for calls that hand them a stand-in.
+const LEAF_RESOLUTIONS = IdDict{Any,Resolution}()
 
 function covers(r::Resolution, world::UInt)
     return r.world == world &&
@@ -37,34 +39,36 @@ end
 
 # What `sig` dispatches to in `world`: `nothing` without a method, a leaf, or
 # the method's structured IR; cached until a method definition invalidates it.
-function resolve(@nospecialize(sig::Type), world::UInt)
+# Without `leaves`, a leaf resolves to its structured IR too.
+function resolve(@nospecialize(sig::Type), world::UInt, leaves::Bool=true)
     # Not `lock(f, l)`: Julia 1.12 types a closure by the exact type of what it
     # captures, `Type{sig}` here, and would compile `lock` once per signature.
     lock(RESOLUTIONS_LOCK)
     try
         return Base.invoke_in_world(
-            COMPILER_WORLD[], resolve_locked, sig, world
+            COMPILER_WORLD[], resolve_locked, sig, world, leaves
         )::Union{Nothing,Resolution}
     finally
         unlock(RESOLUTIONS_LOCK)
     end
 end
 
-function resolve_locked(@nospecialize(sig::Type), world::UInt)
-    cached = get(RESOLUTIONS, sig, nothing)
+function resolve_locked(@nospecialize(sig::Type), world::UInt, leaves::Bool=true)
+    resolutions = leaves ? RESOLUTIONS : LEAF_RESOLUTIONS
+    cached = get(resolutions, sig, nothing)
     cached !== nothing && covers(cached, world) && return cached
 
     interp = Interpreter(world)
     match, _ = CC.findsup(sig, CC.method_table(interp))
     match === nothing && return nothing
 
-    resolution = if isleaf(match.method, sig)
+    resolution = if leaves && isleaf(match.method, sig)
         Resolution(nothing, world, nothing)
     else
         ci, code = prepared_code(interp, match, specialization(interp, match, sig), sig)
         Resolution(code, world, ci)
     end
-    RESOLUTIONS[sig] = resolution
+    resolutions[sig] = resolution
     return resolution
 end
 

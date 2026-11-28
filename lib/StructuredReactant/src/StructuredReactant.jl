@@ -57,6 +57,9 @@ include("intrinsics.jl")
 include("regions.jl")
 public UNROLL_WARNING
 
+include("segments.jl")
+public ROLL_HOST_LOOPS, ROLL_AFTER
+
 include("precompile.jl")
 
 end

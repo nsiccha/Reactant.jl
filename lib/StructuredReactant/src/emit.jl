@@ -15,6 +15,82 @@ struct RangeCapture{S,T}
     length::Int
 end
 
+# An immutable value whose fields no longer fit its type: a `CartesianIndex` whose
+# coordinates became traced integers, say. It is made where `:new` would make the
+# value, read through `getfield`, and dispatched on as `type`.
+struct Standin
+    type::DataType
+    fields::Vector{Any}
+end
+
+# The iterations `0:limit-1` of a loop segment being rolled all take the path
+# being emitted; a decision that holds for fewer of them lowers the limit.
+mutable struct Segment
+    limit::Int
+end
+
+# The integer `offset + step * k` in iteration `k` of a rolled segment, `k` being
+# the segment's traced counter. The host adds to it and decides its comparisons
+# with host integers for every iteration at once; anywhere else it is the traced
+# number it describes (`reify`).
+struct Induction
+    counter::TracedRNumber{Int}
+    step::Int
+    offset::Int
+    type::DataType   # the integer type it stands for: Int64 or UInt64
+    segment::Segment
+end
+
+const Symbolic = Union{Induction,Standin}
+
+# Whether `x` is a stand-in or an induction value, or a tuple holding one.
+function symbolic(@nospecialize(x))
+    x isa Symbolic && return true
+    return x isa Union{Tuple,NamedTuple} && tuple_any(symbolic, x)
+end
+
+holds_standin(@nospecialize(x)) =
+    x isa Standin || (x isa Union{Tuple,NamedTuple} && tuple_any(holds_standin, x))
+
+# The type inference saw where `x` is now a stand-in: methods are looked up by it.
+function hosttype(@nospecialize(x))
+    x isa Symbolic && return x.type
+    if x isa Tuple && tuple_any(symbolic, x)
+        return Tuple{Any[hosttype(getfield(x, i)) for i in 1:nfields(x)]...}
+    elseif x isa NamedTuple && tuple_any(symbolic, x)
+        return NamedTuple{fieldnames(typeof(x)),hosttype(Tuple(x))}
+    end
+    return Core.Typeof(x)
+end
+
+# The traced number an induction value describes; tuples and stand-ins are
+# searched. Never the counter itself, which the loop updates in place.
+function reify(x::Induction)
+    k = x.counter
+    value = if x.step == 1
+        TracedRNumber{Int}((), k.mlir_data)
+    else
+        Reactant.call_with_reactant(*, k, x.step)
+    end
+    x.offset == 0 || (value = Reactant.call_with_reactant(+, value, x.offset))
+    x.type === Int || (value = Ops.convert(TracedRNumber{x.type}, value))
+    return value
+end
+reify(x::Standin) = Standin(x.type, Any[reify(v) for v in x.fields])
+function reify(@nospecialize(x))
+    x isa Tuple && tuple_any(symbolic, x) && return tuple_map(reify, x)
+    x isa NamedTuple && tuple_any(symbolic, x) &&
+        return NamedTuple{fieldnames(typeof(x))}(tuple_map(reify, x))
+    return x
+end
+
+function standin_field(fr, x::Standin, @nospecialize(field))
+    i = field isa Symbol ? Base.fieldindex(x.type, field, false) : field
+    i isa Int && 1 <= i <= length(x.fields) ||
+        unsupported(fr, "field `$(field)` of a value of type $(x.type)")
+    return x.fields[i]
+end
+
 # Emission state of one method activation; regions fork it.
 mutable struct Frame
     const code::Code
@@ -168,6 +244,8 @@ function has_traced(@nospecialize(x), seen::Base.IdSet{Any}=Base.IdSet{Any}())
     end
     return false
 end
+
+has_traced(::Induction, ::Base.IdSet{Any}=Base.IdSet{Any}()) = true
 
 function describe(fr::Frame)
     method = fr.code.method
@@ -331,22 +409,52 @@ end
 # was given, so the object is rebuilt through its constructor.
 function construct(fr::Frame, @nospecialize(T), fields::Vector{Any})
     T isa DataType || unsupported(fr, "constructing a value of type $(T)")
-    if fields_match(T, fields) || !any(has_traced, fields)
+    held = any(symbolic, fields)
+    if !held && (fields_match(T, fields) || !any(has_traced, fields))
         return ccall(
             :jl_new_structv, Any, (Any, Ptr{Any}, UInt32), T, fields, length(fields)
         )
     end
     T <: NamedTuple && return NamedTuple{fieldnames(T)}(Tuple(fields))
     # `a:b` inlined to a `UnitRange`; with traced endpoints it is Reactant's range.
-    T <: UnitRange && return Reactant.call_with_reactant(:, fields[1], fields[2])
+    T <: UnitRange &&
+        return Reactant.call_with_reactant(:, reify(fields[1]), reify(fields[2]))
     wrapper = T.name.wrapper
-    if isempty(methods(wrapper))   # a closure type has no constructor
+    closure = isempty(methods(wrapper))   # a closure type has no constructor
+    if ismutabletype(T) || closure
+        # These hold the traced number an induction value describes.
+        held && (fields = Any[reify(v) for v in fields])
+        if !any(holds_standin, fields) && fields_match(T, fields)
+            return ccall(
+                :jl_new_structv, Any, (Any, Ptr{Any}, UInt32), T, fields, length(fields)
+            )
+        end
+    end
+    if !ismutabletype(T) && (any(symbolic, fields) || !admits(T, fields))
+        return Standin(T, fields)
+    end
+    if closure
         R = reparameterize(T, fields)
         return ccall(
             :jl_new_structv, Any, (Any, Ptr{Any}, UInt32), R, fields, length(fields)
         )
     end
     return wrapper(fields...)
+end
+
+# Whether some parameterization of `T` holds `fields`, so that its constructor can
+# rebuild the value. A `CartesianIndex` of traced integers has none.
+function admits(T::DataType, fields::Vector{Any})
+    wrapper = T.name.wrapper
+    body = Base.unwrap_unionall(wrapper)
+    for i in eachindex(fields)
+        fields[i] isa fieldtype(T, i) && continue
+        declared = fieldtype(body, i)
+        declared isa TypeVar && continue
+        Base.has_free_typevars(declared) || return false
+        Core.Typeof(fields[i]) <: Base.rewrap_unionall(declared, wrapper) || return false
+    end
+    return true
 end
 
 # A loop: on Julia 1.12 a closure over `T` has the type `Type{T}` in it, so `all`
@@ -391,7 +499,23 @@ const EMISSIONS = Ref(0)
 function leaf(@nospecialize(f), args::Vector{Any})
     EMISSIONS[] += 1
     # `Any[...]`: `map` would type its result by the arguments, compiling for each.
-    return Reactant.call_with_reactant(f, Any[structure_callback(a) for a in args]...)
+    return Reactant.call_with_reactant(
+        f, Any[structure_callback(leaf_argument(f, a)) for a in args]...
+    )
+end
+
+# A leaf takes the traced number an induction value describes. A stand-in cannot
+# be handed to one: `emit_method` emits such a call from the leaf's own code.
+function leaf_argument(@nospecialize(f), @nospecialize(x))
+    x isa Induction && return reify(x)
+    symbolic(x) || return x
+    holds_standin(x) && throw(
+        FrontendError(
+            "passing a value of type $(hosttype(x)) with traced fields to `$(f)` " *
+            "is not supported",
+        ),
+    )
+    return reify(x)
 end
 
 # Dispatch on the runtime argument types: a leaf is called through Reactant with
@@ -403,13 +527,23 @@ function emit_method(
 end
 function emit_method(@nospecialize(f), args::Vector{Any}, parent::Union{Nothing,Frame})
     f === Base.iterate && iterates_traced_range(args) && return traced_iterate(args...)
-    Reactant.should_rewrite_call(Core.Typeof(f)) || return leaf(f, args)
-    sig = Tuple{Core.Typeof(f),Any[Core.Typeof(a) for a in args]...}
+    Reactant.should_rewrite_call(hosttype(f)) || return leaf(f, args)
+    sig = Tuple{hosttype(f),Any[hosttype(a) for a in args]...}
     # The trace's world, unchanged by method definitions while it yields.
-    resolution = resolve(sig, Base.tls_world_age())
+    world = Base.tls_world_age()
+    resolution = resolve(sig, world)
     resolution === nothing && return f(args...)   # no method: Julia raises the MethodError
     code = resolution.code
-    code === nothing && return leaf(f, args)
+    if code === nothing
+        any(holds_standin, args) || return leaf(f, args)
+        spread = spread_indices(f, args)
+        spread === nothing || return leaf(f, spread)
+        # A leaf cannot take a stand-in: the call is emitted from the leaf's own
+        # code, down to the calls that take the stand-in's fields.
+        resolution = resolve(sig, world, false)
+        code = resolution === nothing ? nothing : resolution.code
+        code === nothing && return leaf(f, args)
+    end
 
     fr = Frame(code, f, args, parent)
     ancestor = parent
@@ -429,6 +563,26 @@ function emit_method(@nospecialize(f), args::Vector{Any}, parent::Union{Nothing,
     return outcome.value
 end
 
+# Indexing an array at a `CartesianIndex` is indexing at its coordinates, which
+# Reactant takes as traced integers.
+function spread_indices(@nospecialize(f), args::Vector{Any})
+    first = f === Base.getindex ? 2 : f === Base.setindex! ? 3 : return nothing
+    length(args) >= first && args[1] isa AbstractArray || return nothing
+    spread = Any[]
+    for (i, a) in enumerate(args)
+        if i >= first && a isa Standin && a.type <: CartesianIndex
+            for coordinate in a.fields[1]
+                push!(spread, reify(coordinate))
+            end
+        elseif holds_standin(a)
+            return nothing
+        else
+            push!(spread, a)
+        end
+    end
+    return spread
+end
+
 # Leaves compare Base functions by identity (`op === Base.add_sum`).
 function structure_callback(@nospecialize(x))
     # `Enzyme.autodiff(mode, Const(loss), ...)`, as Lux's training API writes it.
@@ -442,6 +596,9 @@ function structure_callback(@nospecialize(x))
 end
 
 function emit_builtin(fr::Frame, @nospecialize(f), args::Vector{Any}, traced::Bool=false)
+    if any(a -> a isa Symbolic, args) || (f === Core.:(===) && any(symbolic, args))
+        return emit_symbolic_builtin(fr, f, args, traced)
+    end
     if f === Core._apply_iterate
         flat = Any[]
         for i in 3:length(args)
@@ -470,6 +627,81 @@ function emit_builtin(fr::Frame, @nospecialize(f), args::Vector{Any}, traced::Bo
     end
     return f(args...)
 end
+
+# A builtin on a stand-in or an induction value: what Julia would answer for the
+# value it stands for. Other builtins take the traced number.
+function emit_symbolic_builtin(
+    fr::Frame, @nospecialize(f), args::Vector{Any}, traced::Bool
+)
+    x = args[1]
+    if f === Core.tuple
+        return Core.tuple(args...)
+    elseif f === Core.getfield && x isa Standin && length(args) >= 2 && !(args[2] isa Symbolic)
+        return standin_field(fr, x, args[2])
+    elseif f === Core.ifelse && x isa Bool && length(args) == 3
+        return x ? args[2] : args[3]
+    elseif f === Core.typeassert && length(args) == 2 && x isa Symbolic
+        hosttype(x) <: args[2] && return x
+    elseif f === Core.isa && length(args) == 2 && x isa Symbolic
+        return hosttype(x) <: args[2]
+    elseif f === Core.typeof && length(args) == 1
+        return hosttype(x)
+    elseif f === Core.nfields && length(args) == 1 && x isa Standin
+        return length(x.fields)
+    elseif f === Core.isdefined && x isa Standin && length(args) >= 2
+        field = args[2]
+        return field isa Symbol ? hasfield(x.type, field) : 1 <= field <= length(x.fields)
+    elseif f === Core.:(===) && length(args) == 2
+        return same(fr, args[1], args[2])
+    end
+    any(a -> a isa Standin, args) && unsupported(
+        fr,
+        "the `$(f)` builtin on a value of type " *
+        "$(hosttype(args[findfirst(a -> a isa Standin, args)])) with traced fields",
+    )
+    return emit_builtin(fr, f, Any[a isa Induction ? reify(a) : a for a in args], traced)
+end
+
+# `===` where a side is a stand-in or an induction value.
+function same(fr::Frame, @nospecialize(a), @nospecialize(b))
+    if a isa Induction || b isa Induction
+        hosttype(a) === hosttype(b) || return false
+        difference = affine_difference(a, b)
+        if difference === nothing
+            a, b = reify(a), reify(b)
+            return a isa Number && b isa Number ? identical(fr, a, b) : a === b
+        end
+        segment = a isa Induction ? a.segment : b.segment
+        return holds_zero!(segment, difference...)
+    elseif a isa Standin || b isa Standin
+        T = hosttype(a)
+        T === hosttype(b) || return false
+        result = true
+        for i in 1:fieldcount(T)
+            r = same(fr, part(a, i), part(b, i))
+            r === false && return false
+            r === true && continue
+            result = result === true ? r : Reactant.call_with_reactant(&, result, r)
+        end
+        return result
+    elseif a isa Tuple && b isa Tuple && (symbolic(a) || symbolic(b))
+        nfields(a) == nfields(b) || return false
+        result = true
+        for i in 1:nfields(a)
+            r = same(fr, getfield(a, i), getfield(b, i))
+            r === false && return false
+            r === true && continue
+            result = result === true ? r : Reactant.call_with_reactant(&, result, r)
+        end
+        return result
+    elseif a isa TracedRNumber || b isa TracedRNumber
+        return a isa Number && b isa Number ? identical(fr, a, b) : false
+    end
+    return a === b
+end
+
+part(x::Standin, i::Int) = x.fields[i]
+part(@nospecialize(x), i::Int) = getfield(x, i)
 
 # Structurization synthesizes `===` on integer discriminators, which turn traced
 # through a traced `if`: `==` within one integer type, `false` across types.

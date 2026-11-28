@@ -238,20 +238,39 @@ struct LoopBody end
 function emit_loop(fr::Frame, op::ForOp)
     has_return(fr, op) && unsupported(fr, "`return` inside a loop")
     carries = Tuple(operands(fr, op.init_values))
-    lower, upper, step = operand(fr, op.lower), operand(fr, op.upper), operand(fr, op.step)
+    lower = reify(operand(fr, op.lower))
+    upper = reify(operand(fr, op.upper))
+    step = reify(operand(fr, op.step))
     if lower isa Integer && upper isa Integer && step isa Integer
         step > 0 || unsupported(fr, "a counted loop with a non-positive step")
         unrolled = Unrolled(fr)
         body_frame = fork(fr; exits=false)
+        attempts = Attempts()
+        words = lower isa Int && upper isa Int && step isa Int
         while lower < upper && (
             unassigned(carries) ||
             !tuple_any(has_traced, carries) ||
             !tuple_all(rollable, carries)
         )
+            emissions = EMISSIONS[]
+            previous = carries
             bind!(fr, op.iv_arg, lower)
             carries = iteration(fr, op.body, carries, body_frame)
             lower += step
             count!(unrolled)
+            emitted!(attempts, emissions) && words && wanted(attempts, false) || continue
+            remaining = cld(upper - lower, step)
+            remaining >= MIN_SEGMENT || continue
+            rolled = roll_segment(
+                fr, op, previous, carries, remaining, Stepped(step, lower, Int)
+            )
+            if rolled === nothing
+                failed!(attempts)
+            else
+                carries, iterations = rolled
+                lower += step * iterations
+                rolled!(attempts)
+            end
         end
         lower < upper || return carries
     end
@@ -283,16 +302,32 @@ function emit_loop(fr::Frame, op::WhileOp)
     carries = Tuple(operands(fr, op.init_values))
     unrolled = Unrolled(fr)
     body_frame = fork(fr; exits=false)
+    attempts = Attempts()
+    previous = nothing
+    emitted = false
     local outcome
     while true
+        if emitted && wanted(attempts, traced_and_rollable(carries))
+            rolled = roll_segment(fr, op, previous::Tuple, carries)
+            if rolled === nothing
+                failed!(attempts)
+            else
+                carries = rolled[1]
+                rolled!(attempts)
+            end
+            emitted = false
+        end
         bind!(fr, op.before.args, carries)
         outcome = emit_block(fr, op.before)
         outcome isa Conditioned || unsupported(fr, "a loop condition that does not yield")
         outcome.condition === false && return outcome.values
         outcome.condition === true &&
-        (!tuple_any(has_traced, outcome.values) || !tuple_all(rollable, outcome.values)) ||
+        (attempts.hold || !traced_and_rollable(outcome.values)) ||
             break
+        emissions = EMISSIONS[]
+        previous = carries
         carries = iteration(fr, op.after, outcome.values, body_frame)
+        emitted = emitted!(attempts, emissions)
         count!(unrolled)
     end
     outcome.condition isa Union{Bool,TracedRNumber{Bool}} ||
@@ -305,6 +340,10 @@ function emit_loop(fr::Frame, op::WhileOp)
         carry(fr, outcome.condition), tuple_map(v -> carry(fr, v), outcome.values)...
     )
     return roll(fr, op, carries)
+end
+
+function traced_and_rollable(@nospecialize(carries::Tuple))
+    return tuple_any(has_traced, carries) && tuple_all(rollable, carries)
 end
 
 function unassigned(@nospecialize(carries::Tuple))
@@ -325,12 +364,17 @@ function count!(u::Unrolled)
     EMISSIONS[] == u.emissions && return nothing
     u.emissions = EMISSIONS[]
     u.iterations += 1
-    u.iterations == UNROLL_WARNING[] + 1 && @warn(
-        "a loop is being unrolled: more than $(UNROLL_WARNING[]) of its iterations " *
-            "emit operations ($(describe(u.frame))). Annotate it with `@trace for` or " *
-            "`@trace while` to roll it into a `stablehlo.while` instead.",
-        maxlog = 1,
-    )
+    if u.iterations == UNROLL_WARNING[] + 1
+        reason = get(NOT_ROLLED, (u.frame.code, u.frame.pc), nothing)
+        @warn(
+            "a loop is being unrolled: more than $(UNROLL_WARNING[]) of its iterations " *
+                "emit operations ($(describe(u.frame)))" *
+                (reason === nothing ? "" : ", and it was not rolled because $(reason)") *
+                ". Annotate it with `@trace for` or `@trace while` to roll it into a " *
+                "`stablehlo.while` instead.",
+            maxlog = 1,
+        )
+    end
     return nothing
 end
 
@@ -350,12 +394,26 @@ function emit_loop(fr::Frame, op::LoopOp)
     host = iterates_host_collection(fr, op)
     unrolled = Unrolled(fr)
     body_frame = fork(fr; exits=true)
+    attempts = Attempts()
     local done
     while true
+        emissions = EMISSIONS[]
+        previous = carries
         done, carries... = iteration_of_general_loop(fr, op.body, carries, body_frame)
         done isa Bool || break
         done && return carries
-        !host && tuple_any(has_traced, carries) && tuple_all(rollable, carries) && break
+        rolls = !host && traced_and_rollable(carries)
+        if !host && emitted!(attempts, emissions) && wanted(attempts, rolls)
+            rolled = roll_segment(fr, op, previous, carries)
+            if rolled === nothing
+                failed!(attempts)
+            else
+                carries = rolled[1]
+                rolled!(attempts)
+                continue
+            end
+        end
+        rolls && !attempts.hold && break
         count!(unrolled)
     end
     # The last decision may already be traced: the rolled loop starts from it.
@@ -445,6 +503,8 @@ function carry(fr::Frame, @nospecialize(x::NamedTuple))
     return NamedTuple{fieldnames(typeof(x))}(tuple_map(v -> carry(fr, v), x))
 end
 carry(fr::Frame, x::Iteration) = Iteration(carry(fr, x.i), carry(fr, x.stop))
+carry(fr::Frame, x::Induction) = carry(fr, reify(x))
+carry(fr::Frame, x::Standin) = Standin(x.type, Any[carry(fr, v) for v in x.fields])
 function carry(fr::Frame, x::MissingTracedValue)
     return unsupported(fr, "reading a value after a loop that is only assigned inside it")
 end
@@ -490,6 +550,8 @@ function rollable(@nospecialize(x))
     return true
 end
 rollable(::MissingTracedValue) = false
+rollable(::Induction) = true
+rollable(x::Standin) = all(rollable, x.fields)
 
 # The body was emitted on the carries themselves, and a next value may be another
 # carry (`a, b = b, a + b`); every next value is read before any carry is set.
@@ -518,6 +580,7 @@ end
 # also promote the shape metadata of array wrappers among the captures; a host
 # number or enum yielded by a branch is promoted here so that both branches agree.
 function regionvalue(@nospecialize(x))
+    symbolic(x) && return reify(x)
     x isa Number && return Ops.constant(x)
     x isa Base.Enum && return ReactantCore.promote_to_traced(x)
     return x
@@ -527,7 +590,18 @@ function collect_updates!(updates, fr::Frame, c::Iteration, next)
     collect_updates!(updates, fr, c.i, next.i)
     return collect_updates!(updates, fr, c.stop, next.stop)
 end
+function collect_updates!(updates, fr::Frame, c::Standin, @nospecialize(next))
+    parts = parts_of(next, c.type)
+    parts === nothing && unsupported(
+        fr, "a loop-carried value that changes from $(c.type) to $(hosttype(next))"
+    )
+    for i in eachindex(c.fields)
+        collect_updates!(updates, fr, c.fields[i], parts[i])
+    end
+    return nothing
+end
 function collect_updates!(updates, fr::Frame, c::TracedType, @nospecialize(next))
+    next isa Induction && (next = reify(next))
     next isa Number && (next = Ops.constant(next))
     next isa TracedType || unsupported(
         fr, "a loop-carried value that changes from $(typeof(c)) to $(typeof(next))"
