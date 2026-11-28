@@ -121,11 +121,23 @@ end
     c = Reactant.to_rarray(Float64[0.5, 0.5, 0.5, 0.5])
     out = Reactant.to_rarray(zeros(Float64, 4))
 
+    platform_name = lowercase(Reactant.XLA.platform_name(Reactant.XLA.default_backend()))
     ir = repr(Reactant.@code_hlo raise = true run_fma!(out, a, b, c))
-    @test @filecheck begin
-        @check "%0 = stablehlo.fma %arg1, %arg2, %arg3 : tensor<4xf64>"
-        @check_next "return %0 : tensor<4xf64>"
-        ir
+    if platform_name == "tpu" && occursin("stablehlo.multiply", ir)
+        # lower-enzymexla-math decomposes unsupported stablehlo.fma on TPU into
+        # multiply + add.
+        @test @filecheck begin
+            @check "%0 = stablehlo.multiply %arg1, %arg2 : tensor<4xf64>"
+            @check_next "%1 = stablehlo.add %0, %arg3 : tensor<4xf64>"
+            @check_next "return %1 : tensor<4xf64>"
+            ir
+        end
+    else
+        @test @filecheck begin
+            @check "%0 = stablehlo.fma %arg1, %arg2, %arg3 : tensor<4xf64>"
+            @check_next "return %0 : tensor<4xf64>"
+            ir
+        end
     end
 end
 
@@ -317,5 +329,29 @@ end
         out = Reactant.to_rarray(zeros(Float32, 8))
         @jit raise = true launch_clamp!(out, Reactant.to_rarray(x), s, Val(form))
         @test Array(out) == clamp.(x, 2, 5)
+    end
+end
+
+# An empty ndrange launches no work items. With a dynamic workgroup size the ndrange is also
+# used as the preliminary workgroup size. This test makes sure we can handle this case without
+# any divide by zero errors.
+function launch_scale!(y, x)
+    scale!(KernelAbstractions.get_backend(y))(y, x, 2.0; ndrange=size(y))
+    return nothing
+end
+
+@testset "KernelAbstractions empty ndrange" begin
+    @testset "raise = $raise" for raise in (false, true)
+        x = Reactant.to_rarray(zeros(0))
+        y = Reactant.to_rarray(zeros(0))
+        @jit raise = raise launch_elementwise!(double_kernel!, y, x)
+        @test size(Array(y)) == (0,)
+
+        @testset "size $sz" for sz in ((0, 3), (3, 0))
+            x = Reactant.to_rarray(zeros(sz))
+            y = Reactant.to_rarray(zeros(sz))
+            @jit raise = raise launch_scale!(y, x)
+            @test size(Array(y)) == sz
+        end
     end
 end

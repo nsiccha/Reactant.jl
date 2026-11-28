@@ -82,6 +82,10 @@ MissingTracedValue() = MissingTracedValue(())
 
 Base.zero(::MissingTracedValue) = MissingTracedValue()
 
+# Sentinel stored in a `@trace while` loop slot for a variable that is not defined before
+# the loop. A dedicated type is needed since `nothing` is a valid value for a variable.
+struct UndefValue end
+
 # Indexing begin/end are resolved by Julia lowering, not captured as variables.
 const SPECIAL_SYMBOLS = [
     :(:), :begin, :end, :nothing, :missing, :Inf, :Inf16, :Inf32, :Inf64, :Base, :Core
@@ -276,12 +280,12 @@ The behavior of loops can be configured with the following configuration options
 
  - `track_numbers::Union{Bool,DataType} = true` - whether Julia numbers should be automatically promoted to traced numbers upon entering the loop.
  - `checkpointing::Union{Nothing,Bool,Periodic,Binomial} = nothing` - configure storage during reverse mode differentiation. By default, loops use `Binomial(4)` to keep storage independent of the iteration count. Explicit `false` disables checkpointing. `true` uses `Periodic(isqrt(num_iters))` for static `for` bounds. `Periodic(n)` and `Binomial(n)` explicitly select a checkpoint strategy for either loop kind.
- - `mincut::Bool = false` - whether or not to enable the mincut algorithm when performing reverse mode differentiation.
+ - `mincut::Bool = true` - whether or not to enable the mincut algorithm when performing reverse mode differentiation (default: `true`).
 """
 macro trace(args...)
     track_numbers = true
     checkpointing = nothing
-    mincut = false
+    mincut = true
 
     expr = first(args)
     while length(args) > 1
@@ -540,14 +544,14 @@ function trace_while(mod, expr; track_numbers, mincut, checkpointing, first_arg=
     assigned_syms = union(body_symbols.assignments, nested_trace_assignments(body))
 
     function loop_init_val(s)
-        s ∈ assigned_syms || return :(@isdefined($s) ? $s : nothing)
+        s ∈ assigned_syms || return :(@isdefined($s) ? $s : $(UndefValue)())
         return :(
             if $(Expr(:islocal, s)) && @isdefined($s)
                 $s
             elseif @isdefined($s) && !$is_global_value($mod, $(QuoteNode(s)), $s)
                 $s
             else
-                nothing
+                $(UndefValue)()
             end
         )
     end
@@ -559,19 +563,22 @@ function trace_while(mod, expr; track_numbers, mincut, checkpointing, first_arg=
 
     local_names = Expr(:block, external_syms...)
     to_locals = Expr(
-        :block, [:(
-            if !isnothing($ref[])
+        :block,
+        [:(
+            if !($ref[] isa $(UndefValue))
                 $s = $ref[]
             end
-        ) for (s, ref) in zip(external_syms, ref_syms)]...
+        ) for (s, ref) in zip(external_syms, ref_syms)]...,
     )
-    from_locals = [(
-        quote
-            if !isnothing($ref[])
-                $ref[] = $s
+    from_locals = [
+        (
+            quote
+                if !($ref[] isa $(UndefValue))
+                    $ref[] = $s
+                end
             end
-        end
-    ) for (s, ref) in zip(external_syms, ref_syms)]
+        ) for (s, ref) in zip(external_syms, ref_syms)
+    ]
 
     body_fn_sym = gensym(:body_fn)
     cond_fn_sym = gensym(:cond_fn)
@@ -579,7 +586,7 @@ function trace_while(mod, expr; track_numbers, mincut, checkpointing, first_arg=
 
     rebind_outputs = [
         quote
-            if !isnothing($(args_sym)[$i][])
+            if !($(args_sym)[$i][] isa $(UndefValue))
                 $s = $(args_sym)[$i][]
             end
         end for (i, s) in enumerate(external_syms) if s ∈ assigned_syms

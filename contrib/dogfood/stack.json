@@ -4,7 +4,7 @@
   "repositories": {
     "Enzyme": {
       "upstream_url": "https://github.com/EnzymeAD/Enzyme.git",
-      "upstream_main": "723afd5fcaf61145280e5cfdb504f1a26e6ed2ea",
+      "upstream_main": "8fc3136ca458fff85e35b261bbdbddd8d6924513",
       "fork_url": "https://github.com/nsiccha/Enzyme.git",
       "inputs": [
         {
@@ -23,13 +23,13 @@
           "source": "Enzyme.jl selects the native library by its exact source commit on dogfood."
         }
       ],
-      "commit": "09f4483f63f8a730e227e25040f425c9252bfbd5",
-      "tree": "691017ada83c266621d7edb110c3863d0720ab0f",
+      "commit": "50506de1a43a1957a7c32b7ddc1fa766bed677c2",
+      "tree": "55f38b5428aa76ad0b9d044e313c87f1ec66f984",
       "upstream_note": "The unified source contains upstream main, the MLIR custom rules, the native Julia fixes and the recursive subcall tape changes."
     },
     "Enzyme-JAX": {
       "upstream_url": "https://github.com/EnzymeAD/Enzyme-JAX.git",
-      "upstream_main": "c2e34d38ca69f075bef87d4289bb2de8c867ad25",
+      "upstream_main": "888508a15a24a34d2e38e422525457809e06ea78",
       "fork_url": "https://github.com/nsiccha/Enzyme-JAX.git",
       "inputs": [
         {
@@ -102,8 +102,8 @@
           "source": "StableHLO if/case reverse: keep adjoints of branch values in the branch"
         }
       ],
-      "commit": "90f3d7c1ae3508ccb102077cab23436456976943",
-      "tree": "3e4a465c2a053150d4ff7bfb13ed3b04b2180c2d",
+      "commit": "f532c7b814c2f3440a0ded8ad8be1b6565d4edab",
+      "tree": "29ca66863a2748eab6a66dbc01e0c5dffa809013",
       "superseded_by_upstream": [
         {
           "branch": "complex-zero-constant-folds",
@@ -129,7 +129,7 @@
     },
     "Reactant.jl": {
       "upstream_url": "https://github.com/EnzymeAD/Reactant.jl.git",
-      "upstream_main": "1a43717b26c1f475c65218d4d7a41eb61ceb182a",
+      "upstream_main": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
       "fork_url": "https://github.com/nsiccha/Reactant.jl.git",
       "inputs": [
         {
@@ -235,7 +235,7 @@
     }
   ],
   "refreshed": {
-    "date": "2026-11-21",
+    "date": "2026-11-28",
     "source": "Upstream main and audited fork topics"
   }
 }
