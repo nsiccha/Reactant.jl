@@ -19,12 +19,12 @@
         },
         {
           "branch": "dogfood",
-          "commit": "5f7ed4259e1d7eb661c3095aee68fa579d8f1d1c",
+          "commit": "355bde76aa04901596676558fcf14499d84b0fa1",
           "source": "Enzyme.jl selects the native library by its exact source commit on dogfood."
         }
       ],
-      "commit": "50506de1a43a1957a7c32b7ddc1fa766bed677c2",
-      "tree": "55f38b5428aa76ad0b9d044e313c87f1ec66f984",
+      "commit": "f7de48d5ec3d59a7f0ad470dc7d96c2ed35dbe26",
+      "tree": "7b869049fe8161b73c3a842d69fe86f9ae373a36",
       "upstream_note": "The unified source contains upstream main, the MLIR custom rules, the native Julia fixes and the recursive subcall tape changes."
     },
     "Enzyme-JAX": {
@@ -102,8 +102,8 @@
           "source": "StableHLO if/case reverse: keep adjoints of branch values in the branch"
         }
       ],
-      "commit": "e57d50ae584c1b747d0ee0317a470177a420a673",
-      "tree": "c94a8bb9b553b33e2ac80dd8cd7774cc138d66ca",
+      "commit": "2cd5da25f1893210a9d5b16a2f5ec359ea111734",
+      "tree": "4e6dfbefe37af6eb03f095c08dce6c48e7cefda8",
       "superseded_by_upstream": [
         {
           "branch": "complex-zero-constant-folds",
