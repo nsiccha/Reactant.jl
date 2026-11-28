@@ -91,6 +91,9 @@ program; past `UNROLL_WARNING[]` such iterations (256) a warning says so once,
 with the reason, and points at `@trace for`, which rolls a loop regardless.
 `ROLL_HOST_LOOPS[] = false` leaves every such loop unrolled.
 
+A `for` over a `CartesianIndices` with several axes is such a loop too: its
+cells are walked by their linear position, and the coordinates computed from it.
+
 As in any rolled loop, host code in the body then runs once, not once per
 iteration.
 

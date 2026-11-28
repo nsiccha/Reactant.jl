@@ -261,8 +261,7 @@ function emit_segment(state::SegmentState, carries, invariants)
 end
 
 function undecided(@nospecialize(condition))
-    condition === true && return "it ends in the iteration it would be rolled from"
-    condition === false && return "it ends in the iteration it would be rolled from"
+    condition isa Bool && return "it ends in the iteration it would be rolled from"
     return "whether it continues depends on a traced value"
 end
 

@@ -73,8 +73,22 @@ function stays_out_of_line(@nospecialize(src), @nospecialize(info::CC.CallInfo))
     # Julia 1.13 may supply a local optimization state before publishing source.
     src isa CC.OptimizationState && (src = src.src)
     return any_call_match(leaf_match, info) ||
+           any_call_match(walk_match, info) ||
            opaque_to_emitter(src) ||
            (contains_loop(src) && any_call_match(host_match, info))
+end
+
+# Iterating a `CartesianIndices` over several axes stays a call. Inlined, it is a
+# carry over the axes that takes another path at the end of every column; as a
+# call, the emitter walks the cells by their linear position (`Walk`).
+function walk_match(match::Core.MethodMatch)
+    sig = Base.unwrap_unionall(match.spec_types)
+    sig isa DataType && length(sig.parameters) >= 2 || return false
+    sig.parameters[1] === typeof(Base.iterate) || return false
+    cells = sig.parameters[2]
+    cells isa DataType && cells <: CartesianIndices || return false
+    axes = cells.parameters[1]
+    return axes isa Int && axes >= 2
 end
 
 # Julia 1.12 turned `inlining_policy`, which returns the source to inline or

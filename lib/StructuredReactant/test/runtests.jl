@@ -1195,6 +1195,8 @@ end
             return out
         end
         @test scalars_agree(store_grid, (matrix,))
+        # The cells are walked by their position, in one loop for all columns.
+        @test whiles(store_grid, matrix) == 1
 
         # A traced loop index in a `CartesianIndex`, in a loop rolled for its carry.
         function total_at_indices(u)

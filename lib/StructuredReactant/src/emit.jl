@@ -41,6 +41,14 @@ struct Induction
     segment::Segment
 end
 
+# Where the iteration of a host `CartesianIndices` over several axes is: the
+# linear position of the current cell. `iterate` returns it for the pair of cell
+# and state, and it is `nothing` once the position is past the last cell.
+struct Walk
+    cells::Any
+    position::Any   # a host integer, an induction value or a traced integer
+end
+
 const Symbolic = Union{Induction,Standin}
 
 # Whether `x` is a stand-in or an induction value, or a tuple holding one.
@@ -409,6 +417,7 @@ end
 # was given, so the object is rebuilt through its constructor.
 function construct(fr::Frame, @nospecialize(T), fields::Vector{Any})
     T isa DataType || unsupported(fr, "constructing a value of type $(T)")
+    T === Walk && return Walk(fields[1], fields[2])
     held = any(symbolic, fields)
     if !held && (fields_match(T, fields) || !any(has_traced, fields))
         return ccall(
@@ -487,6 +496,8 @@ function emit_call(fr::Frame, @nospecialize(f), args::Vector{Any}, traced::Bool=
         return emit_intrinsic(fr, f, args)
     elseif f isa Core.Builtin
         return emit_builtin(fr, f, args, traced)
+    elseif f === Base.iterate && walks(args)
+        return walk(args)
     elseif traced || has_traced(f) || any(has_traced, args)
         return emit_method(f, args, fr)
     end
@@ -609,6 +620,16 @@ function emit_builtin(fr::Frame, @nospecialize(f), args::Vector{Any}, traced::Bo
         return Reactant.call_with_reactant(Base.ifelse, args...)
     elseif f === Core.getfield && length(args) >= 2 && args[1] isa Iteration
         return iteration_field(fr, args[1], args[2])
+    elseif f === Core.getfield && length(args) >= 2 && args[1] isa Walk
+        return walk_field(fr, args[1], args[2])
+    elseif f === Core.:(===) && length(args) == 2 && any(a -> a isa Walk, args)
+        w, other = args[1] isa Walk ? (args[1], args[2]) : (args[2], args[1])
+        return other === nothing && walk_done(w)
+    elseif f === Core.isa && length(args) == 2 && args[1] isa Walk
+        done = walk_done(args[1])
+        args[2] === Nothing && return done
+        done isa Bool && return !done
+        return Reactant.call_with_reactant(!, done)
     elseif f === Core.:(===) && length(args) == 2 && any(a -> a isa Iteration, args)
         return iteration_done(fr, args[1], args[2])
     elseif f === Core.typeassert &&
@@ -704,6 +725,61 @@ end
 
 part(x::Standin, i::Int) = x.fields[i]
 part(@nospecialize(x), i::Int) = getfield(x, i)
+
+# `iterate` on a host `CartesianIndices` over several axes, as a walk.
+function walks(args::Vector{Any})
+    1 <= length(args) <= 2 || return false
+    cells = args[1]
+    cells isa CartesianIndices && ndims(cells) >= 2 || return false
+    return length(args) == 1 || args[2] isa Walk
+end
+
+walk(args::Vector{Any}) = length(args) == 1 ? Walk(args[1], 1) : advanced(args[2])
+
+function advanced(w::Walk)
+    position = w.position
+    position isa Int && return Walk(w.cells, position + 1)
+    if position isa Induction
+        next = induction_intrinsic(Core.Intrinsics.add_int, Any[position, 1])
+        next === nothing || return Walk(w.cells, something(next))
+        position = reify(position)
+    end
+    return Walk(w.cells, Reactant.call_with_reactant(+, position, 1))
+end
+
+# Whether the walk is past the last cell.
+function walk_done(w::Walk)
+    position, cells = w.position, length(w.cells)
+    position isa Int && return position > cells
+    if position isa Induction
+        past = induction_intrinsic(Core.Intrinsics.slt_int, Any[cells, position])
+        past === nothing || return something(past)
+        position = reify(position)
+    end
+    return Reactant.call_with_reactant(>, position, cells)
+end
+
+function walk_field(fr::Frame, w::Walk, @nospecialize(field))
+    field == 1 && return walk_cell(w)   # the cell
+    field == 2 && return w              # the state
+    return unsupported(fr, "field $(field) of the iteration of a `CartesianIndices`")
+end
+
+# The cell at the walk's position; off the host, its coordinates are computed
+# from the traced position.
+function walk_cell(w::Walk)
+    position = w.position
+    position isa Int && return w.cells[position]
+    rest = Reactant.call_with_reactant(-, reify(position), 1)
+    coordinates = Any[]
+    for axis in w.cells.indices
+        along = Reactant.call_with_reactant(rem, rest, length(axis))
+        rest = Reactant.call_with_reactant(div, rest, length(axis))
+        step(axis) == 1 || (along = Reactant.call_with_reactant(*, along, step(axis)))
+        push!(coordinates, Reactant.call_with_reactant(+, along, first(axis)))
+    end
+    return Standin(CartesianIndex{length(coordinates)}, Any[Tuple(coordinates)])
+end
 
 # Structurization synthesizes `===` on integer discriminators, which turn traced
 # through a traced `if`: `==` within one integer type, `false` across types.

@@ -504,6 +504,7 @@ function carry(fr::Frame, @nospecialize(x::NamedTuple))
 end
 carry(fr::Frame, x::Iteration) = Iteration(carry(fr, x.i), carry(fr, x.stop))
 carry(fr::Frame, x::Induction) = carry(fr, reify(x))
+carry(fr::Frame, x::Walk) = Walk(x.cells, carry(fr, x.position))
 carry(fr::Frame, x::Standin) = Standin(x.type, Any[carry(fr, v) for v in x.fields])
 function carry(fr::Frame, x::MissingTracedValue)
     return unsupported(fr, "reading a value after a loop that is only assigned inside it")
@@ -551,6 +552,7 @@ function rollable(@nospecialize(x))
 end
 rollable(::MissingTracedValue) = false
 rollable(::Induction) = true
+rollable(::Walk) = true
 rollable(x::Standin) = all(rollable, x.fields)
 
 # The body was emitted on the carries themselves, and a next value may be another
@@ -671,6 +673,7 @@ resolvable(::Frame, @nospecialize(x)) = true
 
 function indexed_by_state(@nospecialize(x))
     x isa Union{AbstractRange,TracedType} && return false
+    x isa CartesianIndices && ndims(x) >= 2 && return false   # walked by position
     x isa Union{AbstractArray,Tuple,NamedTuple,AbstractDict,AbstractSet} && return true
     T = typeof(x)
     isstructtype(T) && !ismutable(x) || return false
