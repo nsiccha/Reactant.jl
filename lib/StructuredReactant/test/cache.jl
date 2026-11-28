@@ -69,12 +69,12 @@ end
     sig = Tuple{typeof(CacheCases.source_user),A}
     match, _ = CC.findsup(sig, CC.method_table(interp))
     mi = CC.specialize_method(match)
-    ci = SR.CompilerCaching.typeinf!(interp, mi)
-    src = SR.CompilerCaching.get_source(ci)
+    ci = SR.infer_instance!(interp, mi)
+    src = SR.inferred_source(ci)
     original = string(src)
     prepared = resolve(CacheCases.source_user)
     @test prepared.ci === ci
-    @test SR.CompilerCaching.get_source(ci) === src
+    @test SR.inferred_source(ci) === src
     @test string(src) == original
 
     # Synthetic leaf inference must retain dependencies behind the Reactant
