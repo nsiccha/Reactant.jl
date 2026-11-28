@@ -210,7 +210,7 @@ function CC.abstract_call_method(
         if TracedRNumber{Bool} in Base.uniontypes(rt)
             rt = Union{rt,Bool}
         end
-        return deferred(leaf_call_result(rt))
+        return deferred(leaf_call_result(rt, CC.specialize_method(method, sig, sparams)))
     end
     return @invoke CC.abstract_call_method(
         interp::CC.AbstractInterpreter,
@@ -225,21 +225,24 @@ end
 
 # Julia 1.12 hands inference results around as `Future`s, and reordered the
 # fields of `MethodCallResult`. Julia 1.11 added the exception type to it and to
-# `CallMeta`.
+# `CallMeta`. Before 1.12 the caller depends only on the callee named in the
+# result, so a leaf names its own MethodInstance: redefining the leaf, or a method
+# behind it, then invalidates the caller. Julia 1.12 takes the dependency from the
+# call's method match.
 @static if isdefined(CC, :Future)
     deferred(x::T) where {T} = CC.Future{T}(x)
-    function leaf_call_result(@nospecialize(rt))
+    function leaf_call_result(@nospecialize(rt), ::Core.MethodInstance)
         return CC.MethodCallResult(rt, Any, CC.Effects(), nothing, false, false)
     end
 elseif VERSION >= v"1.11-"
     deferred(x) = x
-    function leaf_call_result(@nospecialize(rt))
-        return CC.MethodCallResult(rt, Any, false, false, nothing, CC.Effects())
+    function leaf_call_result(@nospecialize(rt), edge::Core.MethodInstance)
+        return CC.MethodCallResult(rt, Any, false, false, edge, CC.Effects())
     end
 else
     deferred(x) = x
-    function leaf_call_result(@nospecialize(rt))
-        return CC.MethodCallResult(rt, false, false, nothing, CC.Effects())
+    function leaf_call_result(@nospecialize(rt), edge::Core.MethodInstance)
+        return CC.MethodCallResult(rt, false, false, edge, CC.Effects())
     end
 end
 
