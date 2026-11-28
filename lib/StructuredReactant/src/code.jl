@@ -139,6 +139,9 @@ end
 # use the cached source. Cleanup reads globals in the traced program's `world`.
 function structure(ir::CC.IRCode, method::Method, mi::Core.MethodInstance, world::UInt)
     ir = strip_exception_handling!(ir, world)
+    ir = drop_union_split_fallbacks!(ir)
+    # Julia 1.10 also leaves `while true` as a branch on the literal `true`.
+    ir = decide_literal_branches!(ir, world)
     ir = quote_loop_entries!(ir)
     sci = try
         StructuredIRCode(ir)
@@ -224,9 +227,10 @@ function strip_exception_handling!(ir::CC.IRCode, world::UInt)
     return fold_trivial_phis!(decide_literal_branches!(CC.compact!(ir, true), world))
 end
 
-# Julia 1.11 lowers `finally` to one body dispatching on a state value; with the
-# handler gone the rethrow branch compares two literals, and left undecided it
-# would become a throwing exit carried out of an enclosing loop.
+# A branch on a literal: Julia 1.11 lowers `finally` to one body dispatching on a
+# state value, and with the handler gone the rethrow branch compares two literals;
+# Julia 1.10 leaves the condition of `while true` as the literal `true`. Left
+# undecided, the dead arm would become an exit carried out of an enclosing loop.
 function decide_literal_branches!(ir::CC.IRCode, world::UInt)
     decided = false
     for (b, block) in enumerate(ir.cfg.blocks)
@@ -264,6 +268,39 @@ function literal(@nospecialize(x))
     return Ref{Any}(x)
 end
 
+# Julia 1.10 ends a union split that covers every case with a block that throws
+# `FATAL_TYPE_BOUND_ERROR`, which no execution reaches; later versions leave it out.
+# In a traced loop the branch into it would be a traced branch that always throws,
+# so it goes to its other arm instead.
+@static if isdefined(CC, :FATAL_TYPE_BOUND_ERROR)
+    function union_split_fallback(ir::CC.IRCode, b::Int)
+        1 <= b <= length(ir.cfg.blocks) || return false
+        s = stmt_at(ir, first(ir.cfg.blocks[b].stmts))
+        return s isa Expr && s.head === :call && length(s.args) == 2 &&
+               s.args[1] == GlobalRef(Core, :throw) && s.args[2] === CC.FATAL_TYPE_BOUND_ERROR
+    end
+    function drop_union_split_fallbacks!(ir::CC.IRCode)
+        dropped = false
+        for (b, block) in enumerate(ir.cfg.blocks)
+            i = last(block.stmts)
+            t = stmt_at(ir, i)
+            t isa Core.GotoIfNot || continue
+            if union_split_fallback(ir, t.dest)
+                setstmt!(ir, i, nothing)
+                CC.kill_edge!(ir, b, t.dest)
+                dropped = true
+            elseif union_split_fallback(ir, b + 1)
+                setstmt!(ir, i, Core.GotoNode(t.dest))
+                CC.kill_edge!(ir, b, b + 1)
+                dropped = true
+            end
+        end
+        return dropped ? CC.compact!(ir, true) : ir
+    end
+else
+    drop_union_split_fallbacks!(ir::CC.IRCode) = ir
+end
+
 # Julia 1.11 saves every variable a `try` reads in a slot, which leaves loop phis
 # merging a value with itself once the catch edge is gone; such a phi would be a
 # loop carry that rolls the loop from its first iteration.
@@ -284,6 +321,10 @@ function fold_trivial_phis!(ir::CC.IRCode)
             haskey(rename, i) && continue
             phi = stmt_at(ir, i)
             phi isa Core.PhiNode || continue
+            # Julia 1.10 leaves out the edge of a predecessor on whose path the value
+            # is undefined; the one value left need not be defined there.
+            preds = ir.cfg.blocks[CC.block_for_inst(ir.cfg, i)].preds
+            all(p -> p in phi.edges, preds) || continue
             value = Ref{Any}()
             trivial = all(eachindex(phi.values)) do k
                 isassigned(phi.values, k) || return false
