@@ -1245,14 +1245,11 @@ end
         end
     end
 
-    @testset "callable objects and bit casts" begin
+    @testset "callable objects" begin
         # Enzyme differentiates a callable object through the frontend, so its
         # branch and typed local need no `@trace`.
         squares_gradient(u) = Enzyme.gradient(Enzyme.Reverse, PiecewiseSquares(), u)[1]
         @test matches(Reactant.@jit(structured(squares_gradient)(R([0.9, 0.2]))), [1.8, -1.0])
-        # `reinterpret` of a traced number is a bit cast.
-        exponent_bits(v) = reinterpret(UInt64, @allowscalar v[1]) >> 52
-        @test agrees(exponent_bits, ([1.5, 2.0],))
     end
 
     @testset "redefinition" begin

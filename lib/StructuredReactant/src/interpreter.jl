@@ -77,6 +77,7 @@ function stays_out_of_line(@nospecialize(src), @nospecialize(info::CC.CallInfo))
     src isa CC.OptimizationState && (src = src.src)
     return any_call_match(leaf_match, info) ||
            any_call_match(walk_match, info) ||
+           any_call_match(math_match, info) ||
            opaque_to_emitter(src) ||
            (contains_loop(src) && any_call_match(host_match, info))
 end
@@ -183,6 +184,11 @@ any_call_match(predicate, info::CC.InvokeCallInfo) = predicate(info.match)
 any_call_match(predicate, @nospecialize(info::CC.CallInfo)) = false
 
 leaf_match(match::Core.MethodMatch) = isleaf(match.method, match.spec_types)
+# Base's floating-point functions (`exp`, `log`, ...) stay calls: inlined on a value
+# inference typed as a host float, their bit-level software implementation would
+# be emitted where the value is traced at emission (a loop carry, a declared type).
+# As calls they dispatch on the value at emission, to Reactant's for a traced one.
+math_match(match::Core.MethodMatch) = match.method.module === Base.Math
 host_match(match::Core.MethodMatch) = !involves_reactant(match.spec_types)
 
 # Julia 1.12 renamed the field holding a union split's matches.
