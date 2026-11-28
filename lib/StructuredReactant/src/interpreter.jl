@@ -43,8 +43,13 @@ function isleaf(method::Method, @nospecialize(sig))
     end
     root = Base.moduleroot(method.module)
     root in LEAF_ROOTS && return true
+    reactant_extension(root) && return true
     return isstdlib(root) && involves_reactant(sig)
 end
+
+# A package extension of Reactant (`besselix` of a traced number in its
+# SpecialFunctions extension) is Reactant's own code, written for its tracer.
+reactant_extension(root::Module) = Base.get_extension(Reactant, nameof(root)) === root
 
 const LEAF_ROOTS = Module[Reactant, ReactantCore, Reactant.Enzyme, Reactant.EnzymeCore]
 
