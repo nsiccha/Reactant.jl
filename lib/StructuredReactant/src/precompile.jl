@@ -25,7 +25,13 @@ using PrecompileTools: @setup_workload, @compile_workload
         if Reactant.Reactant_jll.is_available()
             x = Reactant.to_rarray(Float32[1, 2])
             n = Reactant.ConcreteRNumber(3)
-            Reactant.@code_hlo optimize = false structured(workload)(x, n)
+            # As in Reactant's own workload: on Julia 1.10 a program that bakes in a
+            # global pointer cannot be compiled while precompiling, and Reactant says so.
+            try
+                Reactant.@code_hlo optimize = false structured(workload)(x, n)
+            catch err
+                VERSION < v"1.11" && err isa Reactant.ReactantPrecompilationException || rethrow()
+            end
         end
     end
     # Resolutions hold this process's worlds; CodeInstances carry their prepared code.
