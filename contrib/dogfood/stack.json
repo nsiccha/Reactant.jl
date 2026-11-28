@@ -102,8 +102,8 @@
           "source": "StableHLO if/case reverse: keep adjoints of branch values in the branch"
         }
       ],
-      "commit": "f532c7b814c2f3440a0ded8ad8be1b6565d4edab",
-      "tree": "29ca66863a2748eab6a66dbc01e0c5dffa809013",
+      "commit": "e57d50ae584c1b747d0ee0317a470177a420a673",
+      "tree": "c94a8bb9b553b33e2ac80dd8cd7774cc138d66ca",
       "superseded_by_upstream": [
         {
           "branch": "complex-zero-constant-folds",
