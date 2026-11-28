@@ -6,6 +6,13 @@ function declare_public(names::String)
     return nothing
 end
 
+# The world age of the running task: `Base.tls_world_age()` from Julia 1.11 on.
+@static if isdefined(Base, :tls_world_age)
+    task_world() = Base.tls_world_age()
+else
+    task_world() = ccall(:jl_get_tls_world_age, UInt, ())
+end
+
 # The statement field of an `Instruction`, called `inst` before Julia 1.11.
 const STMT = hasfield(CC.InstructionStream, :stmt) ? :stmt : :inst
 stmt_at(ir::CC.IRCode, i::Integer) = ir.stmts[i][STMT]

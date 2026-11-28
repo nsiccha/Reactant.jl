@@ -541,7 +541,7 @@ function emit_method(@nospecialize(f), args::Vector{Any}, parent::Union{Nothing,
     Reactant.should_rewrite_call(hosttype(f)) || return leaf(f, args)
     sig = Tuple{hosttype(f),Any[hosttype(a) for a in args]...}
     # The trace's world, unchanged by method definitions while it yields.
-    world = Base.tls_world_age()
+    world = task_world()
     resolution = resolve(sig, world)
     resolution === nothing && return f(args...)   # no method: Julia raises the MethodError
     code = resolution.code
