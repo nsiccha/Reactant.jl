@@ -18,6 +18,45 @@ mutable struct PreparedCode
 end
 PreparedCode() = PreparedCode(nothing)
 
+# Inferred code and the structured IR built from it, one per CodeInstance.
+# From Julia 1.11 on, CompilerCaching keeps both in the native cache under the
+# interpreter's owner token, so they are invalidated with the method. Julia 1.10
+# has no owner tokens: the interpreter keeps its own code cache, as Reactant's
+# interpreter does there (GPUCompiler's `CodeCache`, which the invalidation
+# callbacks of each method instance update), and the structured IR sits next to it.
+@static if isdefined(CC, :cache_owner)
+    CC.cache_owner(::Interpreter) = CacheOwner()
+    code_view(interp::Interpreter) = CacheView{PreparedCode}(CC.cache_owner(interp), interp.world)
+    cached_instance(interp::Interpreter, mi::Core.MethodInstance) = get(code_view(interp), mi, nothing)
+    infer_instance!(interp::Interpreter, mi::Core.MethodInstance) = CompilerCaching.typeinf!(interp, mi)
+    prepared_results(interp::Interpreter, ci::Core.CodeInstance) = CompilerCaching.results(code_view(interp), ci)
+    inferred_source(ci::Core.CodeInstance) = CompilerCaching.get_source(ci)
+else
+    const GPUCompiler = Reactant.Enzyme.GPUCompiler
+    const CODE_CACHE = GPUCompiler.CodeCache()
+    const PREPARED = IdDict{Core.CodeInstance,PreparedCode}()
+    CC.code_cache(interp::Interpreter) = CC.WorldView(CODE_CACHE, interp.world)
+    function cached_instance(interp::Interpreter, mi::Core.MethodInstance)
+        return CC.get(CC.code_cache(interp), mi, nothing)
+    end
+    function infer_instance!(interp::Interpreter, mi::Core.MethodInstance)
+        src = CC.typeinf_ext_toplevel(interp, mi)
+        ci = cached_instance(interp, mi)
+        # A constant result is cached without its source; keep the source with it.
+        if ci !== nothing && ci.inferred === nothing && src isa Core.CodeInfo
+            @atomic ci.inferred = src
+        end
+        return ci
+    end
+    prepared_results(::Interpreter, ci::Core.CodeInstance) = get!(PreparedCode, PREPARED, ci)
+    function inferred_source(ci::Core.CodeInstance)
+        src = ci.inferred
+        src isa Core.CodeInfo && return src
+        src isa Union{String,Vector{UInt8}} && return Base._uncompressed_ir(ci, src)
+        return nothing
+    end
+end
+
 # What a signature dispatches to in one world: a new overload can select another
 # method without invalidating the old one. The prepared code outlives it on `ci`.
 struct Resolution
@@ -79,19 +118,18 @@ function prepared_code(
     mi::Core.MethodInstance,
     @nospecialize(sig)
 )
-    cache = CacheView{PreparedCode}(CC.cache_owner(interp), interp.world)
-    ci = get(cache, mi, nothing)
-    ci === nothing && (ci = CompilerCaching.typeinf!(interp, mi))
+    ci = cached_instance(interp, mi)
+    ci === nothing && (ci = infer_instance!(interp, mi))
     ci === nothing && throw(FrontendError("inference of $(sig) failed"))
-    prepared = CompilerCaching.results(cache, ci)
+    prepared = prepared_results(interp, ci)
     prepared.code === nothing || return ci, prepared.code
 
-    src = CompilerCaching.get_source(ci)
+    src = inferred_source(ci)
     if src === nothing   # cached without its source: infer again
-        ci = CompilerCaching.typeinf!(interp, mi)
-        src = ci === nothing ? nothing : CompilerCaching.get_source(ci)
+        ci = infer_instance!(interp, mi)
+        src = ci === nothing ? nothing : inferred_source(ci)
         src === nothing && throw(FrontendError("inferred source of $(sig) unavailable"))
-        prepared = CompilerCaching.results(cache, ci)
+        prepared = prepared_results(interp, ci)
     end
     prepared.code = structure(CC.inflate_ir(src, mi), match.method, mi, interp.world)
     return ci, prepared.code
@@ -123,7 +161,7 @@ function quote_loop_entries!(ir::CC.IRCode)
     for (b, block) in enumerate(ir.cfg.blocks)
         any(>=(b), block.preds) || continue   # a loop header has a back edge
         for i in block.stmts
-            phi = ir.stmts[i][:stmt]
+            phi = stmt_at(ir, i)
             phi isa Core.PhiNode || continue
             edges, values = copy(phi.edges), copy(phi.values)
             unassigned = QuoteNode(Undef(CC.widenconst(ir.stmts[i][:type])))
@@ -172,10 +210,10 @@ end
 function strip_exception_handling!(ir::CC.IRCode, world::UInt)
     found = false
     for i in 1:length(ir.stmts)
-        stmt = ir.stmts[i][:stmt]
-        if stmt isa Core.EnterNode
+        stmt = stmt_at(ir, i)
+        if is_enter(stmt)
             found = true
-            CC.kill_edge!(ir, CC.block_for_inst(ir.cfg, i), stmt.catch_dest)
+            CC.kill_edge!(ir, CC.block_for_inst(ir.cfg, i), enter_catch_dest(stmt))
             setstmt!(ir, i, nothing)
         elseif stmt isa Core.UpsilonNode ||
             (stmt isa Expr && stmt.head in (:leave, :pop_exception))
@@ -193,7 +231,7 @@ function decide_literal_branches!(ir::CC.IRCode, world::UInt)
     decided = false
     for (b, block) in enumerate(ir.cfg.blocks)
         i = last(block.stmts)
-        t = ir.stmts[i][:stmt]
+        t = stmt_at(ir, i)
         t isa Core.GotoIfNot || continue
         taken = literal_condition(ir, t.cond, world)
         taken === nothing && continue
@@ -212,7 +250,7 @@ end
 function literal_condition(ir::CC.IRCode, @nospecialize(cond), world::UInt)
     cond isa Bool && return cond
     cond isa Core.SSAValue || return nothing
-    stmt = ir.stmts[cond.id][:stmt]
+    stmt = stmt_at(ir, cond.id)
     is_call(stmt, ===, 2, world) || return nothing
     a, b = literal(stmt.args[2]), literal(stmt.args[3])
     (a === nothing || b === nothing) && return nothing
@@ -244,7 +282,7 @@ function fold_trivial_phis!(ir::CC.IRCode)
         changed = false
         for i in 1:length(ir.stmts)
             haskey(rename, i) && continue
-            phi = ir.stmts[i][:stmt]
+            phi = stmt_at(ir, i)
             phi isa Core.PhiNode || continue
             value = Ref{Any}()
             trivial = all(eachindex(phi.values)) do k
@@ -261,12 +299,7 @@ function fold_trivial_phis!(ir::CC.IRCode)
     end
     isempty(rename) && return ir
     for i in 1:length(ir.stmts)
-        setstmt!(ir, i, haskey(rename, i) ? nothing : CC.ssamap(target, ir.stmts[i][:stmt]))
+        setstmt!(ir, i, haskey(rename, i) ? nothing : CC.ssamap(target, stmt_at(ir, i)))
     end
     return ir
-end
-
-# On Julia 1.11 `Base.setindex!` has no method for an `Instruction`.
-function setstmt!(ir::CC.IRCode, i::Int, @nospecialize(stmt))
-    return CC.setindex!(ir.stmts[i], stmt, :stmt)
 end

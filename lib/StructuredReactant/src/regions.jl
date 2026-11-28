@@ -227,7 +227,7 @@ end
 struct Bound end
 bind!(::Frame, ::Bound, @nospecialize(_)) = nothing
 
-const CURRENT_LOOP = Base.ScopedValues.ScopedValue{Union{Nothing,Loop}}(nothing)
+const CURRENT_LOOP = ScopedValues.ScopedValue{Union{Nothing,Loop}}(nothing)
 
 struct LoopCondition end
 struct LoopBody end
@@ -289,7 +289,7 @@ function roll_for(fr::Frame, op::ForOp, lower, upper, step, @nospecialize(carrie
     push!(keys, Bound(), Bound())
     invariants = (invariants..., carry(fr, lower), carry(fr, count))
     carries = (Ops.constant(zero(T)), carries...)
-    Base.ScopedValues.@with CURRENT_LOOP => Loop(fr, op, keys, length(invariants), 0) begin
+    ScopedValues.@with CURRENT_LOOP => Loop(fr, op, keys, length(invariants), 0) begin
         Ops.while_loop(
             LoopCondition(), LoopBody(), carries, invariants; track_numbers=Union{}
         )
@@ -433,7 +433,7 @@ end
 # The `stablehlo.while` for the remaining iterations.
 function roll(fr::Frame, op::Union{WhileOp,LoopOp}, @nospecialize(carries::Tuple))
     keys, invariants = traced_captures(fr, captures(op, Any[], nothing))
-    Base.ScopedValues.@with CURRENT_LOOP => Loop(fr, op, keys, 0, 0) begin
+    ScopedValues.@with CURRENT_LOOP => Loop(fr, op, keys, 0, 0) begin
         Ops.while_loop(
             LoopCondition(), LoopBody(), carries, invariants; track_numbers=Union{}
         )
@@ -744,7 +744,7 @@ function roll_counted(fr::Frame, op::LoopOp, k::Int, @nospecialize(carries::Tupl
     invariants = (invariants..., traced(+)(traced(-)(it.stop, it.i), one(T)))
     carries = (Ops.constant(zero(T)), carries..., defined_values(exits)...)
     scope = Loop(fr, op, keys, length(invariants), k + 1)
-    Base.ScopedValues.@with CURRENT_LOOP => scope begin
+    ScopedValues.@with CURRENT_LOOP => scope begin
         Ops.while_loop(
             LoopCondition(), LoopBody(), carries, invariants; track_numbers=Union{}
         )

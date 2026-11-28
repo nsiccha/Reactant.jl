@@ -65,9 +65,8 @@ function prepare_statement(@nospecialize(stmt), @nospecialize(type))
         Core.GotoIfNot,
         Core.PhiCNode,
         Core.UpsilonNode,
-        Core.EnterNode,
         Core.ReturnNode,
-    }
+    } || is_enter(stmt)
         return PreparedStatement(OTHER, NO_VALUE, NO_OPERANDS)
     end
     return PreparedStatement(VALUE, prepare_operand(stmt), NO_OPERANDS)

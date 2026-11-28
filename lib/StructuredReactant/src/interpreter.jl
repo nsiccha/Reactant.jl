@@ -26,9 +26,12 @@ end
 CC.InferenceParams(interp::Interpreter) = interp.inference_params
 CC.OptimizationParams(interp::Interpreter) = interp.optimization_params
 CC.get_inference_cache(interp::Interpreter) = interp.inference_cache
-CC.get_inference_world(interp::Interpreter) = interp.world
+@static if isdefined(CC, :get_inference_world)
+    CC.get_inference_world(interp::Interpreter) = interp.world
+else   # Julia 1.10
+    CC.get_world_counter(interp::Interpreter) = interp.world
+end
 CC.method_table(interp::Interpreter) = interp.method_table
-CC.cache_owner(::Interpreter) = CacheOwner()
 CC.lock_mi_inference(::Interpreter, ::Core.MethodInstance) = nothing
 CC.unlock_mi_inference(::Interpreter, ::Core.MethodInstance) = nothing
 CC.may_discard_trees(::Interpreter) = false
@@ -105,7 +108,7 @@ end
             interp::CC.AbstractInterpreter, src::Any, info::CC.CallInfo, stmt_flag::UInt32
         )
     end
-else
+elseif VERSION >= v"1.11-"
     function CC.inlining_policy(
         interp::Interpreter,
         @nospecialize(src),
@@ -117,18 +120,37 @@ else
             interp::CC.AbstractInterpreter, src::Any, info::CC.CallInfo, stmt_flag::UInt32
         )
     end
+else   # Julia 1.10: an 8-bit flag, and the callee with its argument types
+    function CC.inlining_policy(
+        interp::Interpreter,
+        @nospecialize(src),
+        @nospecialize(info::CC.CallInfo),
+        stmt_flag::UInt8,
+        mi::Core.MethodInstance,
+        argtypes::Vector{Any},
+    )
+        stays_out_of_line(src, info) && return nothing
+        return @invoke CC.inlining_policy(
+            interp::CC.AbstractInterpreter,
+            src::Any,
+            info::CC.CallInfo,
+            stmt_flag::UInt8,
+            mi::Core.MethodInstance,
+            argtypes::Vector{Any},
+        )
+    end
 end
 
 function opaque_to_emitter(@nospecialize(src))
     stmts = if src isa Core.CodeInfo
         src.code
     elseif src isa CC.IRCode
-        src.stmts.stmt
+        ir_statements(src)
     else
         return false
     end
     return any(stmts) do stmt
-        return (stmt isa Expr && stmt.head === :foreigncall) || stmt isa Core.EnterNode
+        return (stmt isa Expr && stmt.head === :foreigncall) || is_enter(stmt)
     end
 end
 
@@ -202,17 +224,29 @@ function CC.abstract_call_method(
 end
 
 # Julia 1.12 hands inference results around as `Future`s, and reordered the
-# fields of `MethodCallResult`.
+# fields of `MethodCallResult`. Julia 1.11 added the exception type to it and to
+# `CallMeta`.
 @static if isdefined(CC, :Future)
     deferred(x::T) where {T} = CC.Future{T}(x)
     function leaf_call_result(@nospecialize(rt))
         return CC.MethodCallResult(rt, Any, CC.Effects(), nothing, false, false)
     end
-else
+elseif VERSION >= v"1.11-"
     deferred(x) = x
     function leaf_call_result(@nospecialize(rt))
         return CC.MethodCallResult(rt, Any, false, false, nothing, CC.Effects())
     end
+else
+    deferred(x) = x
+    function leaf_call_result(@nospecialize(rt))
+        return CC.MethodCallResult(rt, false, false, nothing, CC.Effects())
+    end
+end
+
+@static if hasfield(CC.CallMeta, :exct)
+    call_meta(@nospecialize(rt), effects, info) = CC.CallMeta(rt, Union{}, effects, info)
+else   # Julia 1.10
+    call_meta(@nospecialize(rt), effects, info) = CC.CallMeta(rt, effects, info)
 end
 
 # The matched method, which may be an overlay: `_return_type` on the signature
@@ -235,7 +269,7 @@ function CC.abstract_call_known(
 )
     if f === ReactantCore.within_compile && length(arginfo.argtypes) == 1
         return deferred(
-            CC.CallMeta(Core.Const(true), Union{}, CC.EFFECTS_TOTAL, CC.MethodResultPure())
+            call_meta(Core.Const(true), CC.EFFECTS_TOTAL, CC.MethodResultPure())
         )
     end
     # A declared type accepts the traced value that stands in for it. Julia would
@@ -245,7 +279,7 @@ function CC.abstract_call_known(
         if declared isa Core.Const &&
             Reactant.traced_meets_declared_type(CC.widenconst(value), declared.val)
             return deferred(
-                CC.CallMeta(value, Union{}, CC.EFFECTS_TOTAL, CC.NoCallInfo())
+                call_meta(value, CC.EFFECTS_TOTAL, CC.NoCallInfo())
             )
         end
     end

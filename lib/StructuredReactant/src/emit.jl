@@ -364,7 +364,7 @@ emit_stmt(fr::Frame, ::Core.PhiNode) = unsupported(fr, "unstructured control flo
 function emit_stmt(fr::Frame, ::Union{Core.GotoNode,Core.GotoIfNot})
     return unsupported(fr, "unstructured control flow")
 end
-function emit_stmt(fr::Frame, ::Union{Core.PhiCNode,Core.UpsilonNode,Core.EnterNode})
+function emit_stmt(fr::Frame, ::Union{Core.PhiCNode,Core.UpsilonNode,ENTER_NODE})
     return unsupported(fr, "`try`/`catch`")
 end
 function emit_stmt(fr::Frame, ::Core.ReturnNode)
@@ -674,7 +674,7 @@ function emit_symbolic_builtin(
         return field isa Symbol ? hasfield(x.type, field) : 1 <= field <= length(x.fields)
     elseif f === Core.:(===) && length(args) == 2
         return same(fr, args[1], args[2])
-    elseif f === Core.memoryrefnew && any(a -> a isa Induction, args)
+    elseif host_array_access(f) && any(a -> a isa Induction, args)
         throw(NotRolled("it reads or writes a host array at the loop index"))
     end
     any(a -> a isa Standin, args) && unsupported(

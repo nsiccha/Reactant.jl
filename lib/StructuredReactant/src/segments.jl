@@ -162,7 +162,7 @@ struct SegmentState
     induction::Union{Nothing,Stepped}   # the induction variable of a counted loop
 end
 
-const CURRENT_SEGMENT = Base.ScopedValues.ScopedValue{Union{Nothing,SegmentState}}(nothing)
+const CURRENT_SEGMENT = ScopedValues.ScopedValue{Union{Nothing,SegmentState}}(nothing)
 
 struct SegmentCondition end
 struct SegmentBody end
@@ -401,7 +401,7 @@ function roll_segment(
         carries = (Ops.constant(0), threads!(Any[], plans)...)
         state = SegmentState(fr, op, keys, plans, segment, induction)
         try
-            Base.ScopedValues.@with CURRENT_SEGMENT => state begin
+            ScopedValues.@with CURRENT_SEGMENT => state begin
                 Ops.while_loop(
                     SegmentCondition(),
                     SegmentBody(),
