@@ -127,6 +127,25 @@ for T in Base.uniontypes(Reactant.ReactantPrimitive)
     end
 end
 
+# A declared abstract number type accepts the traced number whose element type
+# belongs to it. `AbstractFloat` also takes any other real, as `float` does.
+for T in (Real, AbstractFloat, Integer, Signed, Unsigned)
+    @eval function Base.convert(::Type{$T}, x::TracedRNumber{S}) where {S}
+        S <: $T && return x
+        if $T === AbstractFloat && S <: Real
+            return Reactant.promote_to(TracedRNumber{float(S)}, x)
+        end
+        throw(
+            ArgumentError(
+                string(
+                    "cannot convert a traced ", S, " to ", $T,
+                    ": the conversion depends on the value.",
+                ),
+            ),
+        )
+    end
+end
+
 function Base.convert(
     ::Type{AbstractArray{T,N}}, x::AbstractArray{TracedRNumber{T},N}
 ) where {T<:Reactant.ReactantPrimitive,N}

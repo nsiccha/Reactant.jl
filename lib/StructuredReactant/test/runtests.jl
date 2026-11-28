@@ -982,6 +982,69 @@ end
         @test agrees(range_from_counter, (x,))
     end
 
+    @testset "declared types" begin
+        x = [0.4, 0.7, 1.3]
+
+        # A variable or a return value with a declared host type holds the traced
+        # value that stands in for it.
+        function typed_scalar(u)
+            local s::Float64 = @allowscalar u[1]
+            local t::AbstractFloat = @allowscalar u[2]
+            return s * s + t
+        end
+        @test agrees(typed_scalar, (x,))
+
+        function typed_array(u, m)
+            local a::AbstractVector{Float64} = u
+            local b::AbstractMatrix{Float64} = m
+            return sum(b * a)
+        end
+        @test agrees(typed_array, (x, [1.0 2.0 3.0; 4.0 5.0 6.0]))
+
+        typed_return(u)::Float64 = @allowscalar u[1] * u[3]
+        @test agrees(typed_return, (x,))
+
+        # An integer widens to a declared floating-point type, as in Julia.
+        function widened(u, n)
+            local c::Float64 = n
+            return c * sum(u)
+        end
+        @test agrees(widened, (x, 3))
+
+        # Declared types in a loop with a branch on a traced value, and the
+        # reverse gradient through both.
+        function typed_in_loop(u)
+            local acc::Float64 = 0.0
+            for i in 1:3
+                local v::Float64 = @allowscalar u[i]
+                if v > 0.5
+                    acc += log(v)
+                else
+                    acc -= v * v
+                end
+            end
+            return acc
+        end
+        @test agrees(typed_in_loop, (x,), ([0.9, 0.1, 0.6],))
+        typed_gradient(u) = Enzyme.gradient(Enzyme.Reverse, typed_in_loop, u)[1]
+        @test matches(
+            Reactant.@jit(structured(typed_gradient)(R(x))), [-0.8, 1 / 0.7, 1 / 1.3]
+        )
+
+        # A traced array does not meet a concrete host array type, and a conversion
+        # that Julia checks against the value is refused.
+        concrete_array(u) = (local a::Vector{Float64} = u; sum(a))
+        @test_throws Exception Reactant.@compile structured(concrete_array)(R(x))
+        checked(u) = (local k::Int = @allowscalar u[1]; k + 1)
+        err = try
+            Reactant.@compile structured(checked)(R(x))
+            nothing
+        catch e
+            e
+        end
+        @test occursin("depends on the value", sprint(showerror, err))
+    end
+
     @testset "redefinition" begin
         @eval redefined(x) = x .+ 1.0f0
         @eval uses_redefined(x) = sum(x) > 0.0f0 ? redefined(x) : x

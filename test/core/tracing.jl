@@ -595,3 +595,51 @@ end
     x = Reactant.to_rarray([1.0, 2.0, 3.0])
     @test @jit(held(x)) ≈ 14.0
 end
+
+convert_same(x) = convert(Float64, x) * 2
+convert_wider(n) = convert(Float64, n) / 2
+convert_narrower(x) = convert(Float32, x)
+convert_checked(x) = convert(Int, x)
+convert_array(x) = sum(convert(AbstractVector{Float64}, x))
+convert_abstract(x) = convert(AbstractFloat, x) / 2
+convert_integer(x) = convert(Integer, x)
+
+@testset "A declared host type and the traced value that stands in for it" begin
+    meets = Reactant.traced_meets_declared_type
+    @test meets(TracedRNumber{Float64}, Float64)
+    @test meets(TracedRNumber{Float64}, AbstractFloat)
+    @test !meets(TracedRNumber{Float64}, Float32)
+    @test !meets(TracedRNumber{Float64}, Int)
+    @test meets(TracedRArray{Float64,1}, AbstractVector{Float64})
+    @test meets(TracedRArray{Float64,2}, AbstractMatrix{Float64})
+    @test meets(TracedRArray{Float64,1}, AbstractVector{<:Real})
+    @test meets(
+        SubArray{
+            TracedRNumber{Float64},1,TracedRArray{Float64,1},Tuple{UnitRange{Int64}},true
+        },
+        AbstractVector{Float64},
+    )
+    @test !meets(TracedRArray{Float64,1}, Vector{Float64})
+    @test !meets(TracedRArray{Float64,1}, AbstractMatrix{Float64})
+    @test !meets(TracedRArray{Float64,1}, AbstractVector{Float32})
+    # A host value is Julia's own business.
+    @test !meets(Float64, Float64)
+    @test !meets(Vector{Float64}, AbstractVector{Float64})
+
+    number(v) = Reactant.to_rarray(v; track_numbers=Number)
+    @test @jit(convert_same(number(1.5))) ≈ 3.0
+    wider = @jit(convert_wider(number(3)))
+    @test wider isa Reactant.AbstractConcreteNumber{Float64}
+    @test wider ≈ 1.5
+    narrower = @jit(convert_narrower(number(0.1)))
+    @test narrower isa Reactant.AbstractConcreteNumber{Float32}
+    @test narrower ≈ Float32(0.1)
+    # Julia checks this conversion against the value, which tracing cannot do.
+    @test_throws ArgumentError @jit(convert_checked(number(1.5)))
+    @test @jit(convert_array(Reactant.to_rarray([1.0, 2.0, 3.5]))) ≈ 6.5
+    # An abstract declared type keeps a traced number that belongs to it.
+    @test @jit(convert_abstract(number(1.5))) ≈ 0.75
+    @test @jit(convert_abstract(number(3))) ≈ 1.5
+    @test @jit(convert_integer(number(3))) == 3
+    @test_throws ArgumentError @jit(convert_integer(number(1.5)))
+end
