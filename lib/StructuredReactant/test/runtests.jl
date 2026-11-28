@@ -1219,8 +1219,8 @@ end
         end
         @test scalars_agree(total_at_indices, (cells,))
 
-        # A host array read at the loop index cannot be rolled: the loop stays
-        # unrolled, and the program is the same as without the attempt.
+        # A host array of numbers read at the loop index is read as a constant
+        # there, in a loop rolled for its stores or for its carry.
         function scaled_by_table(u, table)
             out = similar(u)
             for i in eachindex(u)
@@ -1231,14 +1231,36 @@ end
         table = collect(1.0:40.0)
         scaled(u) = scaled_by_table(u, table)
         @test scalars_agree(scaled, (cells,))
-        @test whiles(scaled, cells) == 0
+        @test whiles(scaled, cells) == 1
+        grid = reshape(collect(1.0:80.0), 40, 2)
+        function weighted_total(u)
+            total = zero(eltype(u))
+            for i in eachindex(u)
+                total += grid[i, 2] * u[CartesianIndex(i)] + table[end - i + 1]
+            end
+            return total
+        end
+        @test scalars_agree(weighted_total, (cells,))
+        @test whiles(weighted_total, cells) == 1
+
+        # A host array written at the loop index cannot be rolled: the loop stays
+        # unrolled, and the program is the same as without the attempt.
+        function staged_total(u)
+            staged = Vector{Any}(undef, length(u))
+            for i in eachindex(u)
+                staged[i] = 2 * u[i]
+            end
+            return sum(staged)
+        end
+        @test scalars_agree(staged_total, (cells,))
+        @test whiles(staged_total, cells) == 0
 
         # The unrolling warning says why the loop was not rolled.
         threshold = StructuredReactant.UNROLL_WARNING[]
         StructuredReactant.UNROLL_WARNING[] = 16
         try
             @test_logs (:warn, r"not rolled because") match_mode = :any @allowscalar(
-                Reactant.@compile structured(scaled)(R(cells))
+                Reactant.@compile structured(staged_total)(R(cells))
             )
         finally
             StructuredReactant.UNROLL_WARNING[] = threshold

@@ -51,6 +51,27 @@ end
 
 const Symbolic = Union{Induction,Standin}
 
+# A host array of numbers read at a traced position, the loop index of a rolled
+# loop, is read as a constant there: inside the loop the array is not written
+# there, so its contents are those the loop began with. Writing it at a traced
+# position is not supported, nor reading another array there. On Julia 1.11 and
+# later the position is a reference into the array's memory (`memoryrefnew`),
+# read by `memoryrefget`.
+struct HostElement
+    memory::Any        # the host `Memory`
+    position::Any      # one-based, a traced integer
+    induction::Bool    # the position is an induction value's: the loop may stay unrolled
+end
+
+constant_elements(@nospecialize(a)) = a isa AbstractArray && eltype(a) <: Reactant.ReactantPrimitive
+
+# The element of host array `a` at the traced `indices`: one linear index or one per dimension.
+function read_constant(a::AbstractArray{T}, indices::Vector{Any}) where {T}
+    data = length(indices) == 1 ? collect(vec(a)) : a
+    values = Reactant.promote_to(TracedRArray{T,ndims(data)}, data)
+    return Reactant.@allowscalar values[indices...]
+end
+
 # Whether `x` is a stand-in or an induction value, or a tuple holding one.
 function symbolic(@nospecialize(x))
     x isa Symbolic && return true
@@ -667,8 +688,50 @@ function emit_builtin(fr::Frame, @nospecialize(f), args::Vector{Any}, traced::Bo
         return Reactant.call_with_reactant(==, args[1], args[2])
     elseif f === Core.getfield && length(args) >= 2 && args[2] isa TracedRNumber
         unsupported(fr, "indexing a tuple or struct with a traced integer")
+    elseif host_array_access(f) && at_traced_index(f, args)
+        element = host_element(f, args, false)
+        element === nothing && unsupported(
+            fr, "writing a host array, or reading one that holds no numbers, at a traced index"
+        )
+        return element
+    elseif any(a -> a isa HostElement, args)
+        return emit_host_element(fr, f, args)
     end
     return f(args...)
+end
+
+function at_traced_index(@nospecialize(f), args::Vector{Any})
+    return any(i -> args[i] isa Union{Induction,TracedRNumber}, index_arguments(f, args))
+end
+
+# A host array read at a traced position (see `HostElement`), or `nothing`.
+function host_element(@nospecialize(f), args::Vector{Any}, induction::Bool)
+    reference = memory_reference(args[1])
+    if reference !== nothing
+        # The reference `i - 1` past `ref`, in `memoryrefnew(ref, i, boundscheck)`.
+        memory, offset = reference
+        constant_elements(memory) || return nothing
+        position = if offset == 1
+            args[2]
+        else
+            Reactant.call_with_reactant(+, args[2], offset - 1)
+        end
+        return HostElement(memory, position, induction)
+    elseif reads_host_array(f)
+        constant_elements(args[2]) || return nothing
+        return read_constant(args[2], args[3:end])
+    end
+    return nothing
+end
+
+function emit_host_element(fr::Frame, @nospecialize(f), args::Vector{Any})
+    element = args[1]
+    if reads_memory(f) && element isa HostElement
+        return read_constant(element.memory, Any[element.position])
+    elseif writes_memory(f) && element isa HostElement && element.induction
+        throw(NotRolled("it writes a host array at the loop index"))
+    end
+    return unsupported(fr, "the `$(f)` builtin on a host array element at a traced index")
 end
 
 # A builtin on a stand-in or an induction value: what Julia would answer for the
@@ -697,7 +760,12 @@ function emit_symbolic_builtin(
     elseif f === Core.:(===) && length(args) == 2
         return same(fr, args[1], args[2])
     elseif host_array_access(f) && any(a -> a isa Induction, args)
-        throw(NotRolled("it reads or writes a host array at the loop index"))
+        element = if at_traced_index(f, args)
+            host_element(f, Any[a isa Induction ? reify(a) : a for a in args], true)
+        end
+        element === nothing &&
+            throw(NotRolled("it reads or writes a host array at the loop index"))
+        return element
     end
     any(a -> a isa Standin, args) && unsupported(
         fr,

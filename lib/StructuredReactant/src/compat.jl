@@ -33,11 +33,27 @@ else
 end
 const ENTER_NODE = isdefined(Core, :EnterNode) ? Core.EnterNode : Union{}
 
-# The builtin through which inlined code reads or writes a host array.
-@static if isdefined(Core, :memoryrefnew)
-    host_array_access(@nospecialize(f)) = f === Core.memoryrefnew
-elseif isdefined(Core, :memoryref)          # Julia 1.11
-    host_array_access(@nospecialize(f)) = f === Core.memoryref
+# The builtin through which inlined code reads or writes a host array, the
+# positions among its arguments of the indices, and (Julia 1.11 and later) the
+# memory a reference points into with its one-based offset there.
+@static if isdefined(Core, :memoryrefnew) || isdefined(Core, :memoryref)
+    const MEMORY_REFERENCE = isdefined(Core, :memoryrefnew) ? Core.memoryrefnew : Core.memoryref
+    host_array_access(@nospecialize(f)) = f === MEMORY_REFERENCE
+    # `memoryrefnew(ref, i, boundscheck)`
+    index_arguments(@nospecialize(f), args) = length(args) == 3 ? (2:2) : (1:0)
+    function memory_reference(@nospecialize(x))
+        x isa Core.GenericMemoryRef || return nothing
+        return (x.mem, Core.memoryrefoffset(x))
+    end
+    reads_host_array(@nospecialize(f)) = false
+    reads_memory(@nospecialize(f)) = f === Core.memoryrefget
+    writes_memory(@nospecialize(f)) = f === Core.memoryrefset!
 else                                        # Julia 1.10: arrays are builtin objects
     host_array_access(@nospecialize(f)) = f === Core.arrayref || f === Core.arrayset
+    # `arrayref(boundscheck, a, indices...)`, `arrayset(boundscheck, a, x, indices...)`
+    index_arguments(@nospecialize(f), args) = (f === Core.arrayref ? 3 : 4):length(args)
+    memory_reference(@nospecialize(x)) = nothing
+    reads_host_array(@nospecialize(f)) = f === Core.arrayref
+    reads_memory(@nospecialize(f)) = false
+    writes_memory(@nospecialize(f)) = false
 end
