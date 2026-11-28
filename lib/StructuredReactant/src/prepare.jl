@@ -1,7 +1,7 @@
 # Resolve operand locations once per method, rather than dispatching on Julia
 # IR nodes at every statement. Globals remain reads: a non-const binding can
 # change without advancing the method world.
-@enum OperandKind::UInt8 LITERAL SSA ARGUMENT BLOCK_ARGUMENT GLOBAL UNDEFINED
+@enum OperandKind::UInt8 LITERAL SSA ARGUMENT BLOCK_ARGUMENT GLOBAL UNDEFINED STATIC_PARAMETER
 
 struct PreparedOperand
     kind::OperandKind
@@ -19,6 +19,13 @@ function prepare_operand(x::QuoteNode)
     return PreparedOperand(LITERAL, 0, x.value)
 end
 prepare_operand(x::GlobalRef) = PreparedOperand(GLOBAL, 0, x)
+# Julia 1.10 can leave a static parameter or a bounds-check flag inline as an
+# argument; later versions give each a statement of its own.
+function prepare_operand(x::Expr)
+    x.head === :static_parameter && return PreparedOperand(STATIC_PARAMETER, x.args[1]::Int, nothing)
+    x.head === :boundscheck && return PreparedOperand(LITERAL, 0, true)
+    return PreparedOperand(LITERAL, 0, x)
+end
 prepare_operand(x::Undef) = PreparedOperand(UNDEFINED, 0, x)
 
 const NO_VALUE = prepare_operand(nothing)

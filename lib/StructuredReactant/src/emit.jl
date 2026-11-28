@@ -164,6 +164,8 @@ end
         return getglobal(ref.mod, ref.name)
     elseif kind === UNDEFINED
         return operand(fr, x.value::Undef)
+    elseif kind === STATIC_PARAMETER
+        return fr.code.sparams[x.index]
     end
     return x.value
 end
@@ -594,12 +596,23 @@ function spread_indices(@nospecialize(f), args::Vector{Any})
     return spread
 end
 
+# A function, or an object with a call method of its own (a prepared kernel is a
+# struct, not a `Function`). Types are constructors, and values the leaves take
+# as data have no call methods.
+function user_callable(@nospecialize(x))
+    x isa Function && return true
+    x isa Union{Type,AbstractArray,Number,Tuple,NamedTuple,AbstractString,Symbol,Nothing} &&
+        return false
+    isstructtype(typeof(x)) || return false
+    return !isempty(methods(x))
+end
+
 # Leaves compare Base functions by identity (`op === Base.add_sum`).
 function structure_callback(@nospecialize(x))
     # `Enzyme.autodiff(mode, Const(loss), ...)`, as Lux's training API writes it.
     x isa Reactant.EnzymeCore.Const &&
         return Reactant.EnzymeCore.Const(structure_callback(x.val))
-    x isa Function || return x
+    user_callable(x) || return x
     x isa Program && return x
     root = Base.moduleroot(parentmodule(typeof(x)))
     (root in LEAF_ROOTS || isstdlib(root)) && return x
