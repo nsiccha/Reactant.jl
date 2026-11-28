@@ -146,6 +146,25 @@ for T in (Real, AbstractFloat, Integer, Signed, Unsigned)
     end
 end
 
+# A primitive type applied to a traced number, as in `Float64.(values)`: the traced
+# number of that type, when the conversion cannot fail. Julia checks the others
+# against the value (`Int(1.5)` throws), which tracing cannot do.
+for T in Base.uniontypes(Reactant.ReactantPrimitive)
+    (T === Bool || T <: Reactant.ReactantFloat8) && continue
+    @eval function (::Type{$T})(x::TracedRNumber{S}) where {S}
+        S === $T && return x
+        converts_without_check(S, $T) || throw(
+            ArgumentError(
+                string(
+                    "cannot construct a ", $T, " from a traced ", S, ": the conversion ",
+                    "depends on the value. Round it first, for example with `round`.",
+                ),
+            ),
+        )
+        return Reactant.promote_to(TracedRNumber{$T}, x)
+    end
+end
+
 function Base.convert(
     ::Type{AbstractArray{T,N}}, x::AbstractArray{TracedRNumber{T},N}
 ) where {T<:Reactant.ReactantPrimitive,N}

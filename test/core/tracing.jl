@@ -603,6 +603,9 @@ convert_checked(x) = convert(Int, x)
 convert_array(x) = sum(convert(AbstractVector{Float64}, x))
 convert_abstract(x) = convert(AbstractFloat, x) / 2
 convert_integer(x) = convert(Integer, x)
+construct_same(x) = sum(Float64.((x, x)))
+construct_wider(n) = Float64(n) / 2
+construct_checked(x) = Int(x)
 
 @testset "A declared host type and the traced value that stands in for it" begin
     meets = Reactant.traced_meets_declared_type
@@ -642,6 +645,10 @@ convert_integer(x) = convert(Integer, x)
     @test @jit(convert_abstract(number(3))) ≈ 1.5
     @test @jit(convert_integer(number(3))) == 3
     @test_throws ArgumentError @jit(convert_integer(number(1.5)))
+    # A primitive type applied to a traced number, as `Float64.(values)` does.
+    @test @jit(construct_same(number(1.5))) ≈ 3.0
+    @test @jit(construct_wider(number(3))) ≈ 1.5
+    @test_throws ArgumentError @jit(construct_checked(number(1.5)))
 end
 
 scaled_cells(x) = sum(Reactant.aos_to_soa([x[i] * i for i in eachindex(x)]))
