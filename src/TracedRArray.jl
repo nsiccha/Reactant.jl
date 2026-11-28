@@ -433,12 +433,24 @@ function Base.copyto!(dest::AnyTracedRArray, src::Array)
     return copyto!(dest, Reactant.promote_to(TracedRArray, src))
 end
 
+# Julia's broadcasting treats every `Ref` as a zero-dimensional operand. The
+# broadcast below handles a `RefValue`; another `Ref` (an immutable one, such as a
+# function wrapped to avoid allocating a `RefValue`) is handed over as a
+# `RefValue` of the same value. A pointer is not read.
+broadcast_operand(@nospecialize(a)) = a
+broadcast_operand(a::Base.RefValue) = a
+broadcast_operand(a::Ptr) = a
+broadcast_operand(a::Ref) = Base.RefValue(a[])
+
 function _copyto!(dest::AnyTracedRArray, bc::Broadcasted)
     axes(dest) == axes(bc) || Broadcast.throwdm(axes(dest), axes(bc))
     isempty(dest) && return dest
     bc = Broadcast.preprocess(dest, bc)
 
-    args = (Reactant.broadcast_to_size(Base.materialize(a), size(bc)) for a in bc.args)
+    args = (
+        Reactant.broadcast_to_size(broadcast_operand(Base.materialize(a)), size(bc)) for
+        a in bc.args
+    )
 
     res0 = TracedUtils.elem_apply(bc.f, args...)
     if !(res0 isa Reactant.TracedType)
@@ -459,7 +471,10 @@ function _copyto!(dest::Array{<:TracedRNumber}, bc::Broadcasted)
 
     bc = Broadcast.preprocess(dest, bc)
 
-    args = (Reactant.broadcast_to_size(Base.materialize(a), size(bc)) for a in bc.args)
+    args = (
+        Reactant.broadcast_to_size(broadcast_operand(Base.materialize(a)), size(bc)) for
+        a in bc.args
+    )
 
     res = TracedUtils.elem_apply(bc.f, args...)
     if !(res isa Reactant.TracedType)

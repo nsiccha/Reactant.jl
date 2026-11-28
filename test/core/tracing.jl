@@ -603,6 +603,13 @@ convert_checked(x) = convert(Int, x)
 convert_array(x) = sum(convert(AbstractVector{Float64}, x))
 convert_abstract(x) = convert(AbstractFloat, x) / 2
 convert_integer(x) = convert(Integer, x)
+# An immutable `Ref` holding a function, as a zero-dimensional broadcast operand.
+struct WrappedFunction{F} <: Ref{F}
+    f::F
+end
+Base.getindex(x::WrappedFunction) = x.f
+apply_wrapped(x) = ((g, v) -> g(v)).(WrappedFunction(sin), x)
+
 construct_same(x) = sum(Float64.((x, x)))
 construct_wider(n) = Float64(n) / 2
 construct_checked(x) = Int(x)
@@ -649,6 +656,10 @@ construct_checked(x) = Int(x)
     @test @jit(construct_same(number(1.5))) ≈ 3.0
     @test @jit(construct_wider(number(3))) ≈ 1.5
     @test_throws ArgumentError @jit(construct_checked(number(1.5)))
+end
+
+@testset "An immutable Ref is a zero-dimensional broadcast operand" begin
+    @test Array(@jit(apply_wrapped(Reactant.to_rarray([0.0, 1.0, 2.0])))) ≈ sin.([0.0, 1.0, 2.0])
 end
 
 scaled_cells(x) = sum(Reactant.aos_to_soa([x[i] * i for i in eachindex(x)]))
