@@ -35,6 +35,17 @@ const y = Float32[-1, -2]
 
 @enum Outcome success failure
 
+# A callable struct, not a `Function`, with a branch and a typed local in a loop.
+struct PiecewiseSquares end
+function (::PiecewiseSquares)(u)
+    local s::Float64 = 0.0
+    for i in 1:2
+        v = @allowscalar u[i]
+        s += v > 0.5 ? v * v : -v
+    end
+    return s
+end
+
 # A layer-like struct with a traced field, for loops over host collections.
 struct Scaling{W}
     w::W
@@ -1232,6 +1243,16 @@ end
         finally
             StructuredReactant.UNROLL_WARNING[] = threshold
         end
+    end
+
+    @testset "callable objects and bit casts" begin
+        # Enzyme differentiates a callable object through the frontend, so its
+        # branch and typed local need no `@trace`.
+        squares_gradient(u) = Enzyme.gradient(Enzyme.Reverse, PiecewiseSquares(), u)[1]
+        @test matches(Reactant.@jit(structured(squares_gradient)(R([0.9, 0.2]))), [1.8, -1.0])
+        # `reinterpret` of a traced number is a bit cast.
+        exponent_bits(v) = reinterpret(UInt64, @allowscalar v[1]) >> 52
+        @test agrees(exponent_bits, ([1.5, 2.0],))
     end
 
     @testset "redefinition" begin

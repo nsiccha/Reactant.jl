@@ -512,9 +512,11 @@ const EMISSIONS = Ref(0)
 function leaf(@nospecialize(f), args::Vector{Any})
     EMISSIONS[] += 1
     # `Any[...]`: `map` would type its result by the arguments, compiling for each.
-    return Reactant.call_with_reactant(
-        f, Any[structure_callback(leaf_argument(f, a)) for a in args]...
-    )
+    operands = Any[leaf_argument(f, a) for a in args]
+    for i in eachindex(operands)
+        operands[i] = structure_callback(operands[i], differentiated(f, operands, i))
+    end
+    return Reactant.call_with_reactant(f, operands...)
 end
 
 # A leaf takes the traced number an induction value describes. A stand-in cannot
@@ -596,23 +598,30 @@ function spread_indices(@nospecialize(f), args::Vector{Any})
     return spread
 end
 
-# A function, or an object with a call method of its own (a prepared kernel is a
-# struct, not a `Function`). Types are constructors, and values the leaves take
-# as data have no call methods.
-function user_callable(@nospecialize(x))
-    x isa Function && return true
-    x isa Union{Type,AbstractArray,Number,Tuple,NamedTuple,AbstractString,Symbol,Nothing} &&
-        return false
+# The argument Enzyme differentiates: the one after the mode, as in
+# `Enzyme.gradient(Reverse, f, x)` and `Enzyme.autodiff(mode, f, ...)`.
+function differentiated(@nospecialize(f), args::Vector{Any}, i::Int)
+    i > 1 && args[i - 1] isa Reactant.EnzymeCore.Mode || return false
+    root = Base.moduleroot(parentmodule(typeof(f)))
+    return root === Reactant.Enzyme || root === Reactant.EnzymeCore
+end
+
+# An object with a call method of its own, such as a prepared kernel, which is a
+# struct and not a `Function`. Types are constructors.
+function callable_object(@nospecialize(x))
+    x isa Type && return false
     isstructtype(typeof(x)) || return false
     return !isempty(methods(x))
 end
 
-# Leaves compare Base functions by identity (`op === Base.add_sum`).
-function structure_callback(@nospecialize(x))
+# Leaves compare Base functions by identity (`op === Base.add_sum`). A function
+# given to a leaf is structured; a callable object only where Enzyme
+# differentiates it, since elsewhere a leaf may take it as data and read its fields.
+function structure_callback(@nospecialize(x), called::Bool=false)
     # `Enzyme.autodiff(mode, Const(loss), ...)`, as Lux's training API writes it.
     x isa Reactant.EnzymeCore.Const &&
-        return Reactant.EnzymeCore.Const(structure_callback(x.val))
-    user_callable(x) || return x
+        return Reactant.EnzymeCore.Const(structure_callback(x.val, called))
+    x isa Function || (called && callable_object(x)) || return x
     x isa Program && return x
     root = Base.moduleroot(parentmodule(typeof(x)))
     (root in LEAF_ROOTS || isstdlib(root)) && return x

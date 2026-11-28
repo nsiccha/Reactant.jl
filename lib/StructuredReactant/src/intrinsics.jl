@@ -11,7 +11,10 @@ function emit_intrinsic(fr::Frame, f::Core.IntrinsicFunction, args::Vector{Any})
         value === nothing || return something(value)
         args = Any[reify(a) for a in args]
     end
-    f === Core.Intrinsics.bitcast && args[2] isa TracedRNumber{args[1]} && return args[2]
+    if f === Core.Intrinsics.bitcast && args[2] isa TracedRNumber
+        args[2] isa TracedRNumber{args[1]} && return args[2]
+        return Ops.bitcast_convert(args[1], args[2])   # `reinterpret` of a traced number
+    end
     any(a -> a isa TracedRNumber, args) || return f(args...)
     op = get(TRACED_INTRINSICS, f, nothing)
     op === nothing && unsupported(fr, "the `$(f)` intrinsic on traced operands")
