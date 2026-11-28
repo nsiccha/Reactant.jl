@@ -26,7 +26,7 @@ PreparedCode() = PreparedCode(nothing)
 # callbacks of each method instance update), and the structured IR sits next to it.
 @static if isdefined(CC, :cache_owner)
     CC.cache_owner(::Interpreter) = CacheOwner()
-    code_view(interp::Interpreter) = CacheView{PreparedCode}(CC.cache_owner(interp), interp.world)
+    code_view(interp::Interpreter) = CompilerCaching.CacheView{PreparedCode}(CC.cache_owner(interp), interp.world)
     cached_instance(interp::Interpreter, mi::Core.MethodInstance) = get(code_view(interp), mi, nothing)
     infer_instance!(interp::Interpreter, mi::Core.MethodInstance) = CompilerCaching.typeinf!(interp, mi)
     prepared_results(interp::Interpreter, ci::Core.CodeInstance) = CompilerCaching.results(code_view(interp), ci)

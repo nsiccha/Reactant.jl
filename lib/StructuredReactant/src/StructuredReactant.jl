@@ -1,6 +1,6 @@
 module StructuredReactant
 
-using CompilerCaching: CompilerCaching, CacheView   # empty on Julia 1.10 (see code.jl)
+using CompilerCaching: CompilerCaching   # defines nothing on Julia 1.10 (see code.jl)
 using ScopedValues: ScopedValues
 
 using Reactant: Reactant, Ops, TracedRArray, TracedRNumber, TracedType
