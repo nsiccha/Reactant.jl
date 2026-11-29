@@ -3,14 +3,14 @@
   "line": {
     "repo": "nsiccha/Reactant.jl",
     "ref": "dogfood",
-    "sha": "1cb8e0e0f69281dffa029ada682746187896179a"
+    "sha": "3fa919c7a5e90b19138dd0ce1326b12ec36071f2"
   },
   "upstream": {
     "repo": "EnzymeAD/Reactant.jl",
     "ref": "main",
-    "sha": "1a43717b26c1f475c65218d4d7a41eb61ceb182a"
+    "sha": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4"
   },
-  "prepared_at": "2026-11-27T22:37:42+00:00",
+  "prepared_at": "2026-11-29T04:19:32+00:00",
   "problems": [
     {
       "id": "view-scalar-index",
@@ -54,19 +54,19 @@
         {
           "name": "Enzyme source",
           "repo": "nsiccha/Enzyme",
-          "sha": "09f4483f63f8a730e227e25040f425c9252bfbd5",
+          "sha": "0d4d40c11f2b766a7eb452e9a0e8f712d3161e98",
           "why": "The opt-in Reactant stack selects this compiler revision."
         },
         {
           "name": "Enzyme-JAX source",
           "repo": "nsiccha/Enzyme-JAX",
-          "sha": "90f3d7c1ae3508ccb102077cab23436456976943",
+          "sha": "9ac95f920eebfdc233e64bd3b7f801f1e5300cad",
           "why": "The opt-in Reactant stack selects this compiler revision."
         },
         {
           "name": "Enzyme.jl source",
           "repo": "nsiccha/Enzyme.jl",
-          "sha": "b862f996659d1872200d7c23345840282edf1855",
+          "sha": "fda38c2d760a29de0a9ec310facaa7d4f2e8830f",
           "why": "Selected in Reactant’s compiler stack manifest."
         }
       ],
@@ -188,6 +188,26 @@
           "native_build": "libReactantExtra sha256 610ab3e99b9d0835f56755daf8a90fc0b55d2795b8b9e81035f8b7c028599659",
           "result": "passed",
           "detail": "Reactant 082d70e53e7122a673542f2688d34aeb93f31504 and Enzyme.jl 962fc64cd49008a6665ee95204395d41f63ef3dc ran with the released CPU JLL 0.0.446+0."
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 85 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/bcast_type_casts.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 28 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/view_scalar_indices.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
         }
       ]
     },
@@ -229,19 +249,19 @@
         {
           "name": "Enzyme source",
           "repo": "nsiccha/Enzyme",
-          "sha": "09f4483f63f8a730e227e25040f425c9252bfbd5",
+          "sha": "0d4d40c11f2b766a7eb452e9a0e8f712d3161e98",
           "why": "The opt-in Reactant stack selects this compiler revision."
         },
         {
           "name": "Enzyme-JAX source",
           "repo": "nsiccha/Enzyme-JAX",
-          "sha": "90f3d7c1ae3508ccb102077cab23436456976943",
+          "sha": "9ac95f920eebfdc233e64bd3b7f801f1e5300cad",
           "why": "The opt-in Reactant stack selects this compiler revision."
         },
         {
           "name": "Enzyme.jl source",
           "repo": "nsiccha/Enzyme.jl",
-          "sha": "b862f996659d1872200d7c23345840282edf1855",
+          "sha": "fda38c2d760a29de0a9ec310facaa7d4f2e8830f",
           "why": "Selected in Reactant’s compiler stack manifest."
         }
       ],
@@ -352,6 +372,26 @@
           "native_build": "libReactantExtra sha256 610ab3e99b9d0835f56755daf8a90fc0b55d2795b8b9e81035f8b7c028599659",
           "result": "passed",
           "detail": "Reactant 082d70e53e7122a673542f2688d34aeb93f31504 and Enzyme.jl 962fc64cd49008a6665ee95204395d41f63ef3dc ran with the released CPU JLL 0.0.446+0."
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 85 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/bcast_type_casts.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 28 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/view_scalar_indices.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
         }
       ],
       "draft": {
@@ -402,19 +442,19 @@
         {
           "name": "Enzyme source",
           "repo": "nsiccha/Enzyme",
-          "sha": "09f4483f63f8a730e227e25040f425c9252bfbd5",
+          "sha": "0d4d40c11f2b766a7eb452e9a0e8f712d3161e98",
           "why": "The opt-in Reactant stack selects this compiler revision."
         },
         {
           "name": "Enzyme-JAX source",
           "repo": "nsiccha/Enzyme-JAX",
-          "sha": "90f3d7c1ae3508ccb102077cab23436456976943",
+          "sha": "9ac95f920eebfdc233e64bd3b7f801f1e5300cad",
           "why": "The opt-in Reactant stack selects this compiler revision."
         },
         {
           "name": "Enzyme.jl source",
           "repo": "nsiccha/Enzyme.jl",
-          "sha": "b862f996659d1872200d7c23345840282edf1855",
+          "sha": "fda38c2d760a29de0a9ec310facaa7d4f2e8830f",
           "why": "Selected in Reactant’s compiler stack manifest."
         }
       ],
@@ -525,6 +565,16 @@
           "native_build": "libReactantExtra sha256 610ab3e99b9d0835f56755daf8a90fc0b55d2795b8b9e81035f8b7c028599659",
           "result": "passed",
           "detail": "Reactant 082d70e53e7122a673542f2688d34aeb93f31504 and Enzyme.jl 962fc64cd49008a6665ee95204395d41f63ef3dc ran with the released CPU JLL 0.0.446+0."
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 146 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/trace_index_sentinels.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
         }
       ]
     },
@@ -577,19 +627,19 @@
         {
           "name": "Enzyme source",
           "repo": "nsiccha/Enzyme",
-          "sha": "09f4483f63f8a730e227e25040f425c9252bfbd5",
+          "sha": "0d4d40c11f2b766a7eb452e9a0e8f712d3161e98",
           "why": "The opt-in Reactant stack selects this compiler revision."
         },
         {
           "name": "Enzyme-JAX source",
           "repo": "nsiccha/Enzyme-JAX",
-          "sha": "90f3d7c1ae3508ccb102077cab23436456976943",
+          "sha": "9ac95f920eebfdc233e64bd3b7f801f1e5300cad",
           "why": "The opt-in Reactant stack selects this compiler revision."
         },
         {
           "name": "Enzyme.jl source",
           "repo": "nsiccha/Enzyme.jl",
-          "sha": "b862f996659d1872200d7c23345840282edf1855",
+          "sha": "fda38c2d760a29de0a9ec310facaa7d4f2e8830f",
           "why": "Selected in Reactant’s compiler stack manifest."
         }
       ],
@@ -726,6 +776,36 @@
           ],
           "julia": "1.12.7",
           "native_build": "0c6893a6525982a84a403a3a334e3f7fe5989c2e0e9472315cb555cdfc0f1a37"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 171 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/wrapped_arrays.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 205 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/indexing.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 262 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/linear_algebra.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
         }
       ]
     },
@@ -877,6 +957,16 @@
           "native_build": "libReactantExtra sha256 610ab3e99b9d0835f56755daf8a90fc0b55d2795b8b9e81035f8b7c028599659",
           "result": "failed",
           "detail": "Released Reactant_jll 0.0.446+0 CPU library, Reactant 58b846dd27cdf04b1f7f57a93bc22c2b7bf0f520 and Enzyme.jl 01d65bc18c4053a630969fe03a55e85221263063. Julia reported 594 passes, 33 failures and 0 errors. Retained scalar loops and their guards failed structural checks."
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 627 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/lazy_control_flow.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
         }
       ],
       "requires": [],
@@ -888,7 +978,12 @@
       "title": "Static matrix exponentials and nested reverse loops lose traced values",
       "summary": "Real static matrix exponentials, pure condition loops, traced branch outputs and reverse loop carries use staged operations.",
       "repairs": [],
-      "upstream_refs": [],
+      "upstream_refs": [
+        {
+          "relation": "related",
+          "url": "https://github.com/EnzymeAD/Reactant.jl/pull/3837"
+        }
+      ],
       "fix": {
         "branch": "dogfood",
         "commits": [
@@ -905,6 +1000,13 @@
             "original": [
               "d68d12233954ff8c410009c8fa7e84419632479d"
             ]
+          },
+          {
+            "sha": "a9a8ecb046fd13ae679dabe4e3d839169995f81c",
+            "original": [
+              "a9a8ecb046fd13ae679dabe4e3d839169995f81c"
+            ],
+            "title": "Keep a caller's Ref the same object when a traced loop seeds its variables"
           }
         ],
         "why_together": "These changes implement the behavior described above and supply its regression coverage on dogfood."
@@ -1237,6 +1339,156 @@
           ],
           "julia": "1.12.7",
           "native_build": "0c6893a6525982a84a403a3a334e3f7fe5989c2e0e9472315cb555cdfc0f1a37"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 5 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/condition_loop_effects.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 26 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/control_flow_scopes.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 12 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/integer_indices.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 71 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/branch_closures.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 36 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/branch_host_arrays.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 82 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/condition_loop_reverse.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 174 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/integer_shifts.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 36 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/real_factorization_reverse.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 52 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/retained_loop_growth.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 16 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/retained_static_exp.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 224 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/retained_static_power.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 14 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/scalar_stack.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 135 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/static_matrix_exp.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 56 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/static_tensor_products.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 188 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/control_flow.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
         }
       ],
       "requires": [
@@ -1249,13 +1501,13 @@
         {
           "name": "Enzyme-JAX source",
           "repo": "nsiccha/Enzyme-JAX",
-          "sha": "90f3d7c1ae3508ccb102077cab23436456976943",
+          "sha": "9ac95f920eebfdc233e64bd3b7f801f1e5300cad",
           "why": "The opt-in Reactant stack selects this compiler revision."
         },
         {
           "name": "Enzyme.jl source",
           "repo": "nsiccha/Enzyme.jl",
-          "sha": "b862f996659d1872200d7c23345840282edf1855",
+          "sha": "fda38c2d760a29de0a9ec310facaa7d4f2e8830f",
           "why": "Selected in Reactant’s compiler stack manifest."
         }
       ],
@@ -1396,13 +1648,23 @@
           ],
           "julia": "1.12.7",
           "native_build": "0c6893a6525982a84a403a3a334e3f7fe5989c2e0e9472315cb555cdfc0f1a37"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 154 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/retained_loops.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
         }
       ],
       "requires": [
         {
           "name": "Enzyme-JAX source",
           "repo": "nsiccha/Enzyme-JAX",
-          "sha": "90f3d7c1ae3508ccb102077cab23436456976943",
+          "sha": "9ac95f920eebfdc233e64bd3b7f801f1e5300cad",
           "why": "The opt-in Reactant stack selects this compiler revision."
         }
       ],
@@ -1509,6 +1771,16 @@
           ],
           "julia": "1.12.7",
           "native_build": "0c6893a6525982a84a403a3a334e3f7fe5989c2e0e9472315cb555cdfc0f1a37"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 111 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/special_functions.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
         }
       ],
       "requires": [],
@@ -1634,6 +1906,16 @@
           "native_build": "libReactantExtra sha256 610ab3e99b9d0835f56755daf8a90fc0b55d2795b8b9e81035f8b7c028599659",
           "result": "passed",
           "detail": "Reactant 082d70e53e7122a673542f2688d34aeb93f31504 and Enzyme.jl 962fc64cd49008a6665ee95204395d41f63ef3dc ran with the released CPU JLL 0.0.446+0."
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 136 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/rank_zero_reduction.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
         }
       ],
       "requires": [],
@@ -1916,7 +2198,7 @@
         {
           "name": "Enzyme.jl source",
           "repo": "nsiccha/Enzyme.jl",
-          "sha": "b862f996659d1872200d7c23345840282edf1855",
+          "sha": "fda38c2d760a29de0a9ec310facaa7d4f2e8830f",
           "why": "Selected in Reactant’s compiler stack manifest."
         }
       ],
@@ -2102,6 +2384,26 @@
           ],
           "julia": "1.12.7",
           "native_build": "0c6893a6525982a84a403a3a334e3f7fe5989c2e0e9472315cb555cdfc0f1a37"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 26 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/control_flow_scopes.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 205 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/indexing.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
         }
       ],
       "requires": [],
@@ -2201,6 +2503,41 @@
               "e6bae69537a90b21f680978b1bef37e4e4016a98"
             ],
             "title": "Select the compiler with corrected reverse-loop trip counts"
+          },
+          {
+            "sha": "7f2db86444f2b1ccf31561bf625e6abcdef5a4df",
+            "original": [
+              "7f2db86444f2b1ccf31561bf625e6abcdef5a4df"
+            ],
+            "title": "Merge Reactant.jl main through fdcb7de9 into dogfood"
+          },
+          {
+            "sha": "b929cbd805375e41d2309ec000c39a8ffc5f1924",
+            "original": [
+              "b929cbd805375e41d2309ec000c39a8ffc5f1924"
+            ],
+            "title": "Move the opt-in test project to the current Enzyme.jl dogfood source"
+          },
+          {
+            "sha": "3d6872a54f25ca745d19354e79384cd4410188ca",
+            "original": [
+              "3d6872a54f25ca745d19354e79384cd4410188ca"
+            ],
+            "title": "Select the compiler whose XLA patch follows the moved conditional passes"
+          },
+          {
+            "sha": "7c9c72bf6c1445f3ecbaf8869e55eb35fec36304",
+            "original": [
+              "7c9c72bf6c1445f3ecbaf8869e55eb35fec36304"
+            ],
+            "title": "Select the compiler built with Enzyme f7de48d5"
+          },
+          {
+            "sha": "3fa919c7a5e90b19138dd0ce1326b12ec36071f2",
+            "original": [
+              "3fa919c7a5e90b19138dd0ce1326b12ec36071f2"
+            ],
+            "title": "Select the compiler built with Enzyme 0d4d40c1"
           }
         ],
         "why_together": "The Bazel pin selects the compiler for this build. The manifest records both compiler commits and their matching trees."
@@ -2209,13 +2546,13 @@
         {
           "name": "Enzyme source",
           "repo": "nsiccha/Enzyme",
-          "sha": "09f4483f63f8a730e227e25040f425c9252bfbd5",
+          "sha": "0d4d40c11f2b766a7eb452e9a0e8f712d3161e98",
           "why": "The opt-in Reactant stack selects this compiler revision."
         },
         {
           "name": "Enzyme-JAX source",
           "repo": "nsiccha/Enzyme-JAX",
-          "sha": "90f3d7c1ae3508ccb102077cab23436456976943",
+          "sha": "9ac95f920eebfdc233e64bd3b7f801f1e5300cad",
           "why": "The opt-in Reactant stack selects this compiler revision."
         }
       ],
@@ -2422,6 +2759,256 @@
             "deps/ReactantExtra/WORKSPACE"
           ],
           "native_build": "0c6893a6525982a84a403a3a334e3f7fe5989c2e0e9472315cb555cdfc0f1a37"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 627 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/lazy_control_flow.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 154 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/retained_loops.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 85 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/bcast_type_casts.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 5 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/condition_loop_effects.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 26 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/control_flow_scopes.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 12 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/integer_indices.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 136 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/rank_zero_reduction.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 146 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/trace_index_sentinels.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 28 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/view_scalar_indices.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 171 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/wrapped_arrays.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 71 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/branch_closures.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 36 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/branch_host_arrays.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 82 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/condition_loop_reverse.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 174 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/integer_shifts.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 36 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/real_factorization_reverse.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 52 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/retained_loop_growth.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 16 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/retained_static_exp.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 224 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/retained_static_power.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 14 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/scalar_stack.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 111 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/special_functions.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 135 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/static_matrix_exp.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 56 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/static_tensor_products.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 205 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/indexing.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 262 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/linear_algebra.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "The manifest commit and tree IDs match the checkouts and the build input receipt. Bazel built the CPU library with Enzyme-JAX 9ac95f920eebfdc233e64bd3b7f801f1e5300cad and Enzyme 0d4d40c11f2b766a7eb452e9a0e8f712d3161e98.",
+          "tests": [
+            "contrib/dogfood/stack.json",
+            "deps/ReactantExtra/WORKSPACE"
+          ],
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
         }
       ]
     },
@@ -2481,6 +3068,16 @@
           ],
           "julia": "1.12.7",
           "native_build": "0c6893a6525982a84a403a3a334e3f7fe5989c2e0e9472315cb555cdfc0f1a37"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 115 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/log_exp_functions.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
         }
       ]
     },
@@ -2521,6 +3118,16 @@
           "result": "passed",
           "detail": "Reactant 1cb8e0e0f692 with Enzyme-JAX 90f3d7c1ae35, compiled Enzyme 09f4483f63f8 and Enzyme.jl b862f996659d. 237 assertions passed, 0 failed, 0 errored and 0 were marked broken. Four of them are new.",
           "native_build": "0c6893a6525982a84a403a3a334e3f7fe5989c2e0e9472315cb555cdfc0f1a37"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 238 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/tracing.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
         }
       ]
     },
@@ -2556,6 +3163,16 @@
           "result": "passed",
           "detail": "Reactant 1cb8e0e0f692 with Enzyme-JAX 90f3d7c1ae35, compiled Enzyme 09f4483f63f8 and Enzyme.jl b862f996659d. 205 assertions passed, 0 failed, 0 errored and 0 were marked broken. Three of them are new.",
           "native_build": "0c6893a6525982a84a403a3a334e3f7fe5989c2e0e9472315cb555cdfc0f1a37"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 205 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/core/indexing.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
         }
       ]
     },
@@ -2598,6 +3215,16 @@
           "result": "passed",
           "detail": "Reactant 1cb8e0e0f692 with Enzyme-JAX 90f3d7c1ae35, compiled Enzyme 09f4483f63f8 and Enzyme.jl b862f996659d. 111 assertions passed, 0 failed, 0 errored and 0 were marked broken. 41 of them are new.",
           "native_build": "0c6893a6525982a84a403a3a334e3f7fe5989c2e0e9472315cb555cdfc0f1a37"
+        },
+        {
+          "base": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+          "result": "passed",
+          "detail": "Reactant 3fa919c7a5e9 with Enzyme-JAX 9ac95f920eeb, compiled Enzyme 0d4d40c11f2b and Enzyme.jl fda38c2d760a. 111 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/special_functions.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "e0674a371e8f7046fdb79442e801b8b9b6a460a7b55f2c5cc0e5eabca6f71f7c"
         }
       ]
     }
