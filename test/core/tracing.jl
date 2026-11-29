@@ -681,6 +681,20 @@ end
     @test Array(@jit(sum_type_kept_in_world(Reactant.to_rarray([1.0, 2.0])))) ≈ [2.0, 3.0]
 end
 
+struct KeepsCode{A}
+    values::A
+    code::Any
+end
+shifted(k::KeepsCode) = k.values .+ 1
+
+@testset "Code an object keeps is not traced into its globals" begin
+    # The `GlobalRef` of a global, and its binding, which refers back to it.
+    code = Expr(:call, GlobalRef(Base, :sin), 1.0)
+    eval(code)
+    k = KeepsCode(Reactant.to_rarray([1.0, 2.0]), code)
+    @test Array(@jit(shifted(k))) ≈ [2.0, 3.0]
+end
+
 @testset "An immutable Ref is a zero-dimensional broadcast operand" begin
     @test Array(@jit(apply_wrapped(Reactant.to_rarray([0.0, 1.0, 2.0])))) ≈ sin.([0.0, 1.0, 2.0])
 end

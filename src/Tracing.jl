@@ -30,6 +30,8 @@ end
 for T in (
     DataType,
     Module,
+    GlobalRef,
+    Core.Binding,
     Nothing,
     Symbol,
     AbstractChar,
@@ -1182,6 +1184,16 @@ function make_tracer(
     mode;
     kwargs...,
 )
+    return prev
+end
+
+# A global's name, and the binding that holds the global: neither holds values of
+# the traced object, and a binding refers back to its `GlobalRef` (code an object
+# keeps, an `Expr`, names globals so).
+function make_tracer(
+    seen, @nospecialize(prev::Union{GlobalRef,Core.Binding}), @nospecialize(path), mode; kwargs...
+)
+    mode == TracedToTypes && push!(path, prev)
     return prev
 end
 append_path(@nospecialize(path), i) = (path..., i)
