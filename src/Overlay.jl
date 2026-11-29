@@ -8,19 +8,21 @@
     return f
 end
 
-# In the current world: Base runs `return_type` in the compiler's own world, where
-# the methods of Reactant's interpreter are not defined.
+# Natively and in the current world: Base runs `return_type` in the compiler's own
+# world, where the methods of Reactant's interpreter are not defined, and an
+# interpreter built in traced code (its constructor rewritten) infers `Union{}`
+# on Julia 1.10.
 @reactant_overlay function Core.Compiler.return_type(@nospecialize(f), t::DataType)
     world = ccall(:jl_get_tls_world_age, UInt, ())
-    return call_with_native(
-        Core.Compiler._return_type,
-        ReactantInterpreter(; world),
-        Tuple{Core.Typeof(f),t.parameters...},
-    )
+    return call_with_native(reactant_return_type, Tuple{Core.Typeof(f),t.parameters...}, world)
 end
 
 @reactant_overlay function Core.Compiler.return_type(t::DataType, world::UInt)
-    return call_with_native(Core.Compiler._return_type, ReactantInterpreter(; world), t)
+    return call_with_native(reactant_return_type, t, world)
+end
+
+function reactant_return_type(t::DataType, world::UInt)
+    return Core.Compiler._return_type(ReactantInterpreter(; world), t)
 end
 
 # Enzyme.jl overlays
