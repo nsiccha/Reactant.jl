@@ -27,6 +27,10 @@ end
 
 # Enzyme.jl overlays
 const WITHIN_AUTODIFF = Ref(false)
+# How many `Enzyme.autodiff` calls enclose the code being traced: code traced at depth `d`
+# is differentiated `d` times. A derivative written with `ignore_derivatives` (the
+# SpecialFunctions extension's `loggamma`) holds only for one differentiation, at depth 1.
+const AUTODIFF_DEPTH = Ref(0)
 
 @reactant_overlay function Enzyme.within_autodiff()
     return WITHIN_AUTODIFF[]
@@ -36,11 +40,13 @@ end
     rmode::Enzyme.Mode, f::FA, args::Vararg{Annotation,Nargs}
 ) where {FA<:Annotation,Nargs}
     original_within_autodiff = WITHIN_AUTODIFF[]
+    AUTODIFF_DEPTH[] += 1
     try
         WITHIN_AUTODIFF[] = true
         return overload_autodiff(rmode, f, args...)
     finally
         WITHIN_AUTODIFF[] = original_within_autodiff
+        AUTODIFF_DEPTH[] -= 1
     end
 end
 
@@ -48,11 +54,13 @@ end
     rmode::Enzyme.Mode, f::FA, args::Vararg{Annotation,Nargs}
 ) where {FA<:Annotation,Nargs}
     original_within_autodiff = WITHIN_AUTODIFF[]
+    AUTODIFF_DEPTH[] += 1
     try
         WITHIN_AUTODIFF[] = true
         return overload_autodiff(rmode, f, args...)
     finally
         WITHIN_AUTODIFF[] = original_within_autodiff
+        AUTODIFF_DEPTH[] -= 1
     end
 end
 
@@ -60,11 +68,13 @@ end
     rmode::Enzyme.Mode, f::FA, rt::Type{A}, args::Vararg{Annotation,Nargs}
 ) where {FA<:Annotation,A<:Annotation,Nargs}
     original_within_autodiff = WITHIN_AUTODIFF[]
+    AUTODIFF_DEPTH[] += 1
     try
         WITHIN_AUTODIFF[] = true
         return overload_autodiff(rmode, f, rt, args...)
     finally
         WITHIN_AUTODIFF[] = original_within_autodiff
+        AUTODIFF_DEPTH[] -= 1
     end
 end
 
@@ -72,11 +82,13 @@ end
     rmode::Enzyme.Mode, f::FA, rt::Type{A}, args::Vararg{Annotation,Nargs}
 ) where {FA<:Annotation,A<:Annotation,Nargs}
     original_within_autodiff = WITHIN_AUTODIFF[]
+    AUTODIFF_DEPTH[] += 1
     try
         WITHIN_AUTODIFF[] = true
         return overload_autodiff(rmode, f, rt, args...)
     finally
         WITHIN_AUTODIFF[] = original_within_autodiff
+        AUTODIFF_DEPTH[] -= 1
     end
 end
 
