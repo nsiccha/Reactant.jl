@@ -710,3 +710,18 @@ scaled_cells(x) = sum(Reactant.aos_to_soa([x[i] * i for i in eachindex(x)]))
     kept(x) = Reactant.aos_to_soa([x[i, j] for i in 1:2, j in 1:3])
     @test Array(Reactant.@allowscalar(@jit(kept(grid)))) == reshape(values[1:6], 2, 3)
 end
+
+plain_tracer(x, mode) = Reactant.make_tracer(Reactant.OrderedIdDict(), x, (), mode)
+
+@testset "An array of plain numbers is its own trace, without a copy" begin
+    x = collect(range(0.0, 1.0; length=100_000))
+    @testset "$mode" for mode in (
+        Reactant.TracedSetPath,
+        Reactant.TracedTrack,
+        Reactant.NoStopTracedTrack,
+        Reactant.ConcreteToTraced,
+    )
+        @test plain_tracer(x, mode) === x
+        @test @allocated(plain_tracer(x, mode)) < sizeof(x) ÷ 10
+    end
+end
