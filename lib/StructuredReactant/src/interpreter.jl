@@ -221,9 +221,11 @@ function CC.abstract_call_method(
         if TracedRNumber{Bool} in Base.uniontypes(rt)
             rt = Union{rt,Bool}
         end
-        return deferred(leaf_call_result(rt, CC.specialize_method(method, sig, sparams)))
+        mi = CC.specialize_method(method, sig, sparams)
+        record_leaf!(sv, mi, interp.world)
+        return deferred(leaf_call_result(rt, mi))
     end
-    return @invoke CC.abstract_call_method(
+    result = @invoke CC.abstract_call_method(
         interp::CC.AbstractInterpreter,
         method::Method,
         sig::Any,
@@ -232,6 +234,33 @@ function CC.abstract_call_method(
         si::CC.StmtInfo,
         sv::CC.AbsIntState,
     )
+    record_callee!(sv, result)
+    return result
+end
+
+# What an inferred instance depends on, where Julia does not track it (see
+# `CheckedCache`, Julia 1.10). From Julia 1.11 on, the edges of the CodeInstance do.
+@static if isdefined(CC, :cache_owner)
+    record_leaf!(@nospecialize(sv), mi::Core.MethodInstance, world::UInt) = nothing
+    record_callee!(@nospecialize(sv), @nospecialize(result)) = nothing
+    forget_dependencies!(mi::Core.MethodInstance, @nospecialize(cache_mode)) = nothing
+else
+    function record_leaf!(@nospecialize(sv), mi::Core.MethodInstance, world::UInt)
+        leaf = CC.get(CC.code_cache(Reactant.ReactantInterpreter(; world)), mi, nothing)
+        leaf === nothing && return nothing
+        push!(get!(Vector{Any}, DEPENDENCIES, CC.frame_instance(sv)), leaf)
+        return nothing
+    end
+    function record_callee!(@nospecialize(sv), @nospecialize(result))
+        result isa CC.MethodCallResult && result.edge isa Core.MethodInstance || return nothing
+        push!(get!(Vector{Any}, DEPENDENCIES, CC.frame_instance(sv)), result.edge)
+        return nothing
+    end
+    # A fresh record for each inference of `mi` that is cached.
+    function forget_dependencies!(mi::Core.MethodInstance, cache_mode::Symbol)
+        cache_mode === :global && (DEPENDENCIES[mi] = Any[])
+        return nothing
+    end
 end
 
 # Julia 1.12 hands inference results around as `Future`s, and reordered the
@@ -279,6 +308,7 @@ function CC.InferenceState(
     result::CC.InferenceResult, src::Core.CodeInfo, cache_mode::CACHE_MODE, interp::Interpreter
 )
     admit_host_bools!(result.argtypes)
+    forget_dependencies!(result.linfo, cache_mode)
     return @invoke CC.InferenceState(
         result::CC.InferenceResult,
         src::Core.CodeInfo,

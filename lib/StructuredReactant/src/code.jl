@@ -35,7 +35,67 @@ else
     const GPUCompiler = Reactant.Enzyme.GPUCompiler
     const CODE_CACHE = GPUCompiler.CodeCache()
     const PREPARED = IdDict{Core.CodeInstance,PreparedCode}()
-    CC.code_cache(interp::Interpreter) = CC.WorldView(CODE_CACHE, interp.world)
+
+    # Julia 1.10 calls the invalidation callbacks of a redefined method's own
+    # instances only. A method behind a Reactant leaf is cached by Reactant's
+    # interpreter alone, whose callback clips Reactant's entries, the leaf's among
+    # them, but not this cache's callers of the leaf. So each instance inferred
+    # here records the leaves' CodeInstances its calls were typed with and the
+    # instances it calls (`record_leaf!`, `record_callee!`), and a CodeInstance
+    # looked up here is checked against that record, once per world: a stale one is
+    # clipped to the world before, and inferred again.
+    struct CheckedCache
+        cache::GPUCompiler.CodeCache
+    end
+    const CHECKED_CACHE = CheckedCache(CODE_CACHE)
+    const DEPENDENCIES = IdDict{Core.MethodInstance,Vector{Any}}()
+    const CHECKED_IN = IdDict{Core.CodeInstance,UInt}()   # the last world a check held in
+
+    CC.code_cache(interp::Interpreter) = CC.WorldView(CHECKED_CACHE, interp.world)
+    function CC.get(wvc::CC.WorldView{CheckedCache}, mi::Core.MethodInstance, default)
+        ci = CC.get(CC.WorldView(wvc.cache.cache, wvc.worlds), mi, nothing)
+        ci === nothing && return default
+        world = wvc.worlds.min_world
+        holds(ci, mi, world) && return ci
+        ci.max_world == typemax(UInt) && (ci.max_world = world - 1)
+        return default
+    end
+    function CC.haskey(wvc::CC.WorldView{CheckedCache}, mi::Core.MethodInstance)
+        return CC.get(wvc, mi, nothing) !== nothing
+    end
+    function CC.getindex(wvc::CC.WorldView{CheckedCache}, mi::Core.MethodInstance)
+        ci = CC.get(wvc, mi, nothing)
+        ci === nothing && throw(KeyError(mi))
+        return ci::Core.CodeInstance
+    end
+    function CC.setindex!(
+        wvc::CC.WorldView{CheckedCache}, ci::Core.CodeInstance, mi::Core.MethodInstance
+    )
+        return CC.setindex!(wvc.cache.cache, ci, mi)
+    end
+
+    # Whether what `ci` of `mi` was inferred from still holds in `world`: each leaf's
+    # CodeInstance is valid there, and so is each callee's here, checked in turn.
+    function holds(
+        ci::Core.CodeInstance,
+        mi::Core.MethodInstance,
+        world::UInt,
+        seen::Base.IdSet{Core.MethodInstance}=Base.IdSet{Core.MethodInstance}(),
+    )
+        get(CHECKED_IN, ci, UInt(0)) == world && return true
+        mi in seen && return true
+        push!(seen, mi)
+        for dependency in get(DEPENDENCIES, mi, ())
+            if dependency isa Core.CodeInstance
+                dependency.min_world <= world <= dependency.max_world || return false
+            else
+                callee = CC.get(CC.WorldView(CODE_CACHE, world), dependency, nothing)
+                callee === nothing || holds(callee, dependency, world, seen) || return false
+            end
+        end
+        CHECKED_IN[ci] = world
+        return true
+    end
     function cached_instance(interp::Interpreter, mi::Core.MethodInstance)
         return CC.get(CC.code_cache(interp), mi, nothing)
     end
