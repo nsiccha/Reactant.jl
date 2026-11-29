@@ -160,6 +160,62 @@ function thread_pending!(fr::Frame, plans::Vector{Any})
     return plans
 end
 
+# A host array of traced numbers that a segment reads or writes at a position
+# that steps with the loop, as RK's plates write each cell's value into an output
+# vector. The loop carries the array's contents as one traced vector, which each
+# iteration reads and writes, and the positions the segment writes are written
+# back into the host array once it is rolled. The first such access registers the
+# array and emits the segment again (`Refined`). Another use of the array in the
+# segment, which would see the host elements of before the loop, is not rolled.
+mutable struct Stored
+    const store::Any         # the host array, or (Julia 1.11 and later) its memory
+    const type::DataType     # the number type of its traced elements
+    initial::Any             # its contents as a traced vector, before the loop
+    inside::Any              # the vector the iteration being emitted reads and writes
+    const writes::Vector{NTuple{2,Int}}   # (step, offset) of each position written
+end
+Stored(store, T::DataType) = Stored(store, T, nothing, nothing, NTuple{2,Int}[])
+
+struct Storage
+    records::Vector{Stored}
+    index::IdDict{Any,Stored}   # a store => its record
+end
+Storage() = Storage(Stored[], IdDict{Any,Stored}())
+
+# The store's contents as a traced vector (an unassigned element as zero), once,
+# outside the loop.
+function stored_initial!(record::Stored)
+    record.initial === nothing || return record.initial
+    T = record.type
+    store = record.store
+    zero_cell = Reactant.promote_to(TracedRNumber{T}, zero(T))
+    cells = [
+        Reactant.broadcast_to_size(isassigned(store, i) ? store[i] : zero_cell, (1,)) for
+        i in eachindex(store)
+    ]
+    record.initial = Ops.concatenate(cells, 1)
+    return record.initial
+end
+
+function stored_carry(record::Stored)
+    initial = stored_initial!(record)
+    return TracedRArray{record.type,1}((), initial.mlir_data, size(initial))
+end
+
+# After a rolled segment of `iterations` iterations: each position it wrote takes
+# the element the loop left there.
+function write_back!(record::Stored, final::TracedRArray, iterations::Int)
+    store = record.store
+    for (step, offset) in unique(record.writes)
+        for k in 0:(step == 0 ? 0 : iterations - 1)
+            position = offset + step * k
+            checkbounds(Bool, store, position) || continue
+            store[position] = Reactant.@allowscalar final[position]
+        end
+    end
+    return nothing
+end
+
 struct SegmentState
     frame::Frame
     op::Union{WhileOp,ForOp,LoopOp}
@@ -167,6 +223,7 @@ struct SegmentState
     plans::Vector{Any}
     segment::Segment
     induction::Union{Nothing,Stepped}   # the induction variable of a counted loop
+    storage::Storage
 end
 
 const CURRENT_SEGMENT = ScopedValues.ScopedValue{Union{Nothing,SegmentState}}(nothing)
@@ -219,11 +276,16 @@ function emit_segment(state::SegmentState, carries, invariants)
     fr = fork(state.frame; exits=false)
     bind!(fr, state.keys, invariants)
     counter = carries[1]
+    threads = length(threads!(Any[], state.plans))
+    for (j, record) in enumerate(state.storage.records)
+        record.inside = carries[1 + threads + j]
+        empty!(record.writes)
+    end
     ctx = Check(
         fr,
         state.segment,
         counter,
-        Any[carries[i] for i in 2:nfields(carries)],
+        Any[carries[i] for i in 2:(1 + threads)],
         IdDict{Any,Any}(),
         Tuple{TracedType,Reactant.MLIR.IR.Value}[],
         0,
@@ -399,14 +461,16 @@ function roll_segment(
     )
     push!(keys, Bound())
     functions = module_functions()
+    storage = Storage()
     for _ in 1:MAX_REFINEMENTS
         thread_pending!(fr, plans)
         segment = Segment(limit)
         # The iteration count is known once the body is emitted.
         count = Ops.constant(0)
         bound = Reactant.MLIR.IR.op_owner(count.mlir_data)
-        carries = (Ops.constant(0), threads!(Any[], plans)...)
-        state = SegmentState(fr, op, keys, plans, segment, induction)
+        stored = Any[stored_carry(record) for record in storage.records]
+        carries = (Ops.constant(0), threads!(Any[], plans)..., stored...)
+        state = SegmentState(fr, op, keys, plans, segment, induction, storage)
         try
             ScopedValues.@with CURRENT_SEGMENT => state begin
                 Ops.while_loop(
@@ -429,6 +493,9 @@ function roll_segment(
         iterations == typemax(Int) &&
             throw(FrontendError("a loop that never ends ($(describe(fr))) is not supported"))
         set_constant!(bound, iterations)
+        for (record, final) in zip(storage.records, stored)
+            write_back!(record, final, iterations)
+        end
         delete!(NOT_ROLLED, site)
         return Tuple(Any[settled(fr, p, iterations) for p in plans]), iterations
     end

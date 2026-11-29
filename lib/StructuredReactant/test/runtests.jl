@@ -1263,6 +1263,41 @@ end
         @test scalars_agree(while_cartesian, (cells,))
         @test whiles(while_cartesian, cells) == 1
 
+        # A host array of traced numbers written at the loop index through a call
+        # (as RK's plates do, their code inferred without argument types) is carried
+        # by the loop, and the positions written are written back after it.
+        function weights_into(u)
+            w = Vector{eltype(u)}(undef, length(u))
+            store! = Base.inferencebarrier(setindex!)
+            for i in eachindex(u)
+                store!(w, exp(-0.25f0 * @allowscalar(u[i])), i)
+            end
+            return sum(w)
+        end
+        @test scalars_agree(weights_into, (cells,))
+        @test whiles(weights_into, cells) == 1
+        # Read back inside the loop: what an iteration wrote, the next one reads.
+        function running_into(u)
+            w = Vector{eltype(u)}(undef, length(u))
+            store!, load = Base.inferencebarrier(setindex!), Base.inferencebarrier(getindex)
+            store!(w, @allowscalar(u[1]), 1)
+            for i in 2:length(u)
+                store!(w, load(w, i - 1) + @allowscalar(u[i]), i)
+            end
+            return w[end] + w[2]
+        end
+        @test scalars_agree(running_into, (cells,))
+        @test whiles(running_into, cells) == 1
+        # Written by inlined code, it is not carried: the loop stays unrolled.
+        function weights_inlined(u)
+            w = Vector{eltype(u)}(undef, length(u))
+            for i in eachindex(u)
+                w[i] = exp(-0.25f0 * @allowscalar(u[i]))
+            end
+            return sum(w)
+        end
+        @test scalars_agree(weights_inlined, (cells,))
+
         # A host array of numbers read at the loop index is read as a constant
         # there, in a loop rolled for its stores or for its carry.
         function scaled_by_table(u, table)

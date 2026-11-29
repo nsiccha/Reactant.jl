@@ -46,6 +46,10 @@ const ENTER_NODE = isdefined(Core, :EnterNode) ? Core.EnterNode : Union{}
         return (x.mem, Core.memoryrefoffset(x))
     end
     reads_host_array(@nospecialize(f)) = false
+    # The memory a host array keeps its elements in, and the offset of its first.
+    host_store(a::Array) = (a.ref.mem, Core.memoryrefoffset(a.ref) - 1)
+    stored_access_target(@nospecialize(f), args) =
+        host_array_access(f) && !isempty(args) ? memory_reference(args[1]) : nothing
     reads_memory(@nospecialize(f)) = f === Core.memoryrefget
     writes_memory(@nospecialize(f)) = f === Core.memoryrefset!
 else                                        # Julia 1.10: arrays are builtin objects
@@ -54,6 +58,9 @@ else                                        # Julia 1.10: arrays are builtin obj
     index_arguments(@nospecialize(f), args) = (f === Core.arrayref ? 3 : 4):length(args)
     memory_reference(@nospecialize(x)) = nothing
     reads_host_array(@nospecialize(f)) = f === Core.arrayref
+    host_store(a::Array) = (a, 0)
+    stored_access_target(@nospecialize(f), args) =
+        host_array_access(f) && length(args) >= 2 ? (args[2], 0) : nothing
     reads_memory(@nospecialize(f)) = false
     writes_memory(@nospecialize(f)) = false
 end

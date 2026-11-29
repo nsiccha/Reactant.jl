@@ -531,6 +531,7 @@ end
 const EMISSIONS = Ref(0)
 
 function leaf(@nospecialize(f), args::Vector{Any})
+    passes_stored(f, args)
     EMISSIONS[] += 1
     # `Any[...]`: `map` would type its result by the arguments, compiling for each.
     operands = Any[leaf_argument(f, a) for a in args]
@@ -563,6 +564,8 @@ function emit_method(
 end
 function emit_method(@nospecialize(f), args::Vector{Any}, parent::Union{Nothing,Frame})
     f === Base.iterate && iterates_traced_range(args) && return traced_iterate(args...)
+    access = stored_call(f, args)
+    access === nothing || return something(access)
     Reactant.should_rewrite_call(hosttype(f)) || return leaf(f, args)
     sig = Tuple{hosttype(f),Any[hosttype(a) for a in args]...}
     # The trace's world, unchanged by method definitions while it yields.
@@ -597,6 +600,103 @@ function emit_method(@nospecialize(f), args::Vector{Any}, parent::Union{Nothing,
     end
     outcome isa Returned || unsupported(fr, "a function body that does not return")
     return outcome.value
+end
+
+# A segment's host arrays of traced numbers (see `Stored`): an index or
+# `setindex!` call on one reads or writes the vector the loop carries for it; a
+# position that steps with the loop registers it. `nothing` for any other call.
+function stored_call(@nospecialize(f), args::Vector{Any})
+    first = f === Base.getindex ? 2 : f === Base.setindex! ? 3 : return nothing
+    length(args) >= first || return nothing
+    array = args[1]
+    array isa Array && eltype(array) <: TracedRNumber || return nothing
+    state = CURRENT_SEGMENT[]
+    state === nothing && return nothing
+    store, base = host_store(array)
+    record = get(state.storage.index, store, nothing)
+    position = linear_position(array, args[first:end], state.segment)
+    if record === nothing
+        position isa Induction || return nothing   # the host array as it is
+        record = Stored(store, Reactant.unwrapped_eltype(eltype(array)))
+        push!(state.storage.records, record)
+        state.storage.index[store] = record
+        throw(Refined())
+    end
+    position === nothing && throw(
+        NotRolled("it reads or writes a host array it carries at a position not stepping with it")
+    )
+    position = shifted(position, base)
+    vector = record.inside
+    index = position isa Induction ? reify(position) : position
+    if f === Base.getindex
+        return Some(Reactant.@allowscalar vector[index])
+    end
+    push!(record.writes, position isa Induction ? (position.step, position.offset) : (0, position))
+    value = args[2] isa Induction ? reify(args[2]) : args[2]
+    Reactant.@allowscalar vector[index] = value
+    return Some(array)
+end
+
+# The linear position the indices of `array` name: a host integer, an induction
+# value of `segment`, or `nothing`.
+function linear_position(array::Array, indices::Vector{Any}, segment)
+    coordinates = Any[]
+    for i in indices
+        if i isa Standin && i.type <: CartesianIndex
+            append!(coordinates, i.fields[1])
+        elseif i isa CartesianIndex
+            append!(coordinates, Tuple(i))
+        else
+            push!(coordinates, i)
+        end
+    end
+    length(coordinates) == 1 || length(coordinates) == ndims(array) || return nothing
+    step, offset, counter = 0, 1, nothing
+    stride = 1
+    for (j, c) in enumerate(coordinates)
+        if c isa Induction
+            c.segment === segment && c.type === Int || return nothing
+            counter = c.counter
+            step += stride * c.step
+            offset += stride * (c.offset - 1)
+        elseif c isa Int
+            offset += stride * (c - 1)
+        else
+            return nothing
+        end
+        j < length(coordinates) && (stride *= size(array, j))
+    end
+    counter === nothing && return offset
+    return Induction(counter, step, offset, Int, segment)
+end
+
+shifted(position::Int, base::Int) = position + base
+function shifted(position::Induction, base::Int)
+    return Induction(position.counter, position.step, position.offset + base, position.type, position.segment)
+end
+
+# A host array the segment carries, handed to another call, would be read as it
+# was before the loop.
+function passes_stored(@nospecialize(f), args::Vector{Any})
+    state = CURRENT_SEGMENT[]
+    (state === nothing || isempty(state.storage.records)) && return nothing
+    for a in args
+        a isa Array && haskey(state.storage.index, Base.first(host_store(a))) &&
+            throw(NotRolled("it passes a host array it carries to `$(f)`"))
+    end
+    return nothing
+end
+
+# Inlined code reading or writing a carried host array, which only the calls of
+# `stored_call` are rolled for.
+function stored_builtin(@nospecialize(f), args::Vector{Any})
+    state = CURRENT_SEGMENT[]
+    (state === nothing || isempty(state.storage.records)) && return nothing
+    target = stored_access_target(f, args)
+    target === nothing && return nothing
+    haskey(state.storage.index, Base.first(target)) &&
+        throw(NotRolled("its inlined code reads or writes a host array it carries"))
+    return nothing
 end
 
 # Indexing an array at a `CartesianIndex` is indexing at its coordinates, which
@@ -650,6 +750,7 @@ function structure_callback(@nospecialize(x), called::Bool=false)
 end
 
 function emit_builtin(fr::Frame, @nospecialize(f), args::Vector{Any}, traced::Bool=false)
+    stored_builtin(f, args)
     if any(a -> a isa Symbolic, args) || (f === Core.:(===) && any(symbolic, args))
         return emit_symbolic_builtin(fr, f, args, traced)
     end
