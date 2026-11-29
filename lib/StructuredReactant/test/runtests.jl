@@ -201,6 +201,23 @@ end
             return x .- 1.0f0
         end
         @test agrees(nested_early, (x,), (y,), (Float32[10, 20],))
+
+        # A lazy branch as RK writes it: a host condition picks an arm, and a traced
+        # one is handed to a function that branches on it.
+        @inline choose(condition, yes, no, args) = condition ? yes(args...) : no(args...)
+        function lazy(x)
+            s = sum(x)
+            c = s > 0.0f0
+            return c isa Bool ? (c ? 3.0f0 * s : -s) :
+                   choose(c, v -> 3.0f0 * v, v -> -v, (s,))
+        end
+        @test agrees(lazy, (x,), (y,))
+        function narrowed(x)
+            s = sum(x)
+            c = s > 0.0f0
+            return c isa Bool ? (c ? 3.0f0 * s : -s) : (c ? 3.0f0 * s : -s)
+        end
+        @test agrees(narrowed, (x,), (y,))
     end
 
     @testset "scalar and boolean inputs" begin

@@ -263,6 +263,35 @@ else   # Julia 1.10
     call_meta(@nospecialize(rt), effects, info) = CC.CallMeta(rt, effects, info)
 end
 
+# A branch on a value inferred to be a `TracedRNumber{Bool}` alone is inferred to
+# always throw (a non-Bool condition), and its arms are dropped. As a leaf's result
+# admits a host Bool, so does a frame's argument: union splitting infers a callee
+# once per member of a maybe-traced Bool, and resolving a call at emission infers
+# it for the traced Bool it is given.
+function admit_host_bools!(argtypes::Vector{Any})
+    for i in eachindex(argtypes)
+        argtypes[i] === TracedRNumber{Bool} && (argtypes[i] = Union{Bool,TracedRNumber{Bool}})
+    end
+    return argtypes
+end
+const CACHE_MODE = VERSION >= v"1.11-" ? UInt8 : Symbol
+function CC.InferenceState(
+    result::CC.InferenceResult, src::Core.CodeInfo, cache_mode::CACHE_MODE, interp::Interpreter
+)
+    admit_host_bools!(result.argtypes)
+    return @invoke CC.InferenceState(
+        result::CC.InferenceResult,
+        src::Core.CodeInfo,
+        cache_mode::CACHE_MODE,
+        interp::CC.AbstractInterpreter,
+    )
+end
+
+function maybe_traced_bool(@nospecialize(t))
+    types = Base.uniontypes(CC.widenconst(t))
+    return TracedRNumber{Bool} in types && Bool in types
+end
+
 # The matched method, which may be an overlay: `_return_type` on the signature
 # dispatches natively, and would type `Random.default_rng()` as a `TaskLocalRNG`
 # that inference then folds into a constant.
@@ -295,6 +324,15 @@ function CC.abstract_call_known(
             return deferred(
                 call_meta(value, CC.EFFECTS_TOTAL, CC.NoCallInfo())
             )
+        end
+    end
+    # `c isa Bool` on a value that may be a traced Bool narrows neither side: on
+    # the other, `c` would be a `TracedRNumber{Bool}` (see `admit_host_bools!`).
+    # RK's lazy branches test their condition so before branching on it.
+    if f === Core.isa && length(arginfo.argtypes) == 3 && maybe_traced_bool(arginfo.argtypes[2])
+        tested = arginfo.argtypes[3]
+        if tested isa Core.Const && tested.val === Bool
+            return deferred(call_meta(Bool, CC.EFFECTS_TOTAL, CC.NoCallInfo()))
         end
     end
     return @invoke CC.abstract_call_known(
