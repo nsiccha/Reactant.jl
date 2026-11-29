@@ -612,6 +612,10 @@ function stored_call(@nospecialize(f), args::Vector{Any})
     array isa Array && eltype(array) <: TracedRNumber || return nothing
     state = CURRENT_SEGMENT[]
     state === nothing && return nothing
+    # The region sees Reactant's copy of a captured host array; an array made in
+    # the loop, or a copy an inner region made, is not carried.
+    array = get(state.storage.copies, array, array)
+    array in state.storage.hosts || return nothing
     store, base = host_store(array)
     record = get(state.storage.index, store, nothing)
     position = linear_position(array, args[first:end], state.segment)
@@ -634,7 +638,7 @@ function stored_call(@nospecialize(f), args::Vector{Any})
     push!(record.writes, position isa Induction ? (position.step, position.offset) : (0, position))
     value = args[2] isa Induction ? reify(args[2]) : args[2]
     Reactant.@allowscalar vector[index] = value
-    return Some(array)
+    return Some(args[1])
 end
 
 # The linear position the indices of `array` name: a host integer, an induction
@@ -681,7 +685,9 @@ function passes_stored(@nospecialize(f), args::Vector{Any})
     state = CURRENT_SEGMENT[]
     (state === nothing || isempty(state.storage.records)) && return nothing
     for a in args
-        a isa Array && haskey(state.storage.index, Base.first(host_store(a))) &&
+        a isa Array || continue
+        a = get(state.storage.copies, a, a)
+        haskey(state.storage.index, Base.first(host_store(a))) &&
             throw(NotRolled("it passes a host array it carries to `$(f)`"))
     end
     return nothing
@@ -694,7 +700,8 @@ function stored_builtin(@nospecialize(f), args::Vector{Any})
     (state === nothing || isempty(state.storage.records)) && return nothing
     target = stored_access_target(f, args)
     target === nothing && return nothing
-    haskey(state.storage.index, Base.first(target)) &&
+    store = get(state.storage.copies, Base.first(target), Base.first(target))
+    haskey(state.storage.index, store) &&
         throw(NotRolled("its inlined code reads or writes a host array it carries"))
     return nothing
 end

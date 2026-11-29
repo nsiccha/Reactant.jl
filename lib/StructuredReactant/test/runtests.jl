@@ -1297,6 +1297,22 @@ end
             return sum(w)
         end
         @test scalars_agree(weights_inlined, (cells,))
+        # An array made inside the loop is not carried: its contents before the loop
+        # would be values of the loop's own region. The loop stays unrolled, and its
+        # module stays valid.
+        function fresh_each_iteration(u)
+            out = Vector{eltype(u)}(undef, length(u))
+            store!, load = Base.inferencebarrier(setindex!), Base.inferencebarrier(getindex)
+            for i in eachindex(u)
+                w = Vector{eltype(u)}(undef, length(u))
+                store!(w, @allowscalar(u[i]), 1)
+                store!(w, exp(-0.25f0 * @allowscalar(u[i])), i)
+                store!(out, load(w, i), i)
+            end
+            return sum(out)
+        end
+        @test scalars_agree(fresh_each_iteration, (cells,))
+        @test whiles(fresh_each_iteration, cells) == 0
 
         # A host array of numbers read at the loop index is read as a constant
         # there, in a loop rolled for its stores or for its carry.

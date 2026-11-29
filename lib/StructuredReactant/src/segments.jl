@@ -179,8 +179,90 @@ Stored(store, T::DataType) = Stored(store, T, nothing, nothing, NTuple{2,Int}[])
 struct Storage
     records::Vector{Stored}
     index::IdDict{Any,Stored}   # a store => its record
+    # The host arrays of traced numbers the loop's captures reach: only these are
+    # carried, since an array made in the loop has no contents before it.
+    hosts::Base.IdSet{Any}
+    # The loop's traced captures, and Reactant's copy of each host array among
+    # them that the iteration being emitted sees => that array (see `copied!`).
+    captured::Tuple
+    copies::IdDict{Any,Any}
 end
-Storage() = Storage(Stored[], IdDict{Any,Stored}())
+function Storage(@nospecialize(captured::Tuple), hosts::Base.IdSet{Any})
+    return Storage(Stored[], IdDict{Any,Stored}(), hosts, captured, IdDict{Any,Any}())
+end
+
+# The host arrays of traced numbers that `x` is or contains.
+function host_arrays!(hosts::Base.IdSet{Any}, seen::Base.IdSet{Any}, @nospecialize(x))
+    x isa TracedType && return hosts
+    x isa Union{Type,Module,Symbol,AbstractString,Core.MethodInstance,Method} &&
+        return hosts
+    T = typeof(x)
+    isprimitivetype(T) && return hosts
+    if x isa Array
+        eltype(x) <: TracedRNumber && return push!(hosts, x)
+        isbitstype(eltype(x)) && return hosts
+        x in seen && return hosts
+        push!(seen, x)
+        for i in eachindex(x)
+            isassigned(x, i) && host_arrays!(hosts, seen, x[i])
+        end
+        return hosts
+    end
+    if ismutabletype(T)
+        x in seen && return hosts
+        push!(seen, x)
+    end
+    for i in 1:fieldcount(T)
+        isdefined(x, i) && host_arrays!(hosts, seen, getfield(x, i))
+    end
+    return hosts
+end
+
+# Reactant builds a loop region from copies of its operands: a host array of
+# traced numbers among them is a new array of new numbers, the region's
+# arguments. Each such copy in `inside`, the operands as the region received
+# them, => the array in `outside` it was made from; on Julia 1.11 and later
+# also the copy's memory => the array's, which inlined code indexes.
+function copied!(
+    copies::IdDict{Any,Any}, seen::Base.IdSet{Any}, @nospecialize(outside), @nospecialize(inside)
+)
+    outside === inside && return copies
+    outside isa TracedType && return copies
+    if outside isa Tuple && inside isa Tuple
+        for (o, i) in zip(outside, inside)
+            copied!(copies, seen, o, i)
+        end
+        return copies
+    end
+    outside isa Array && inside isa Array && size(outside) == size(inside) ||
+        typeof(outside) === typeof(inside) || return copies
+    if outside isa Array
+        if eltype(outside) <: TracedRNumber
+            copies[inside] = outside
+            copied, original = first(host_store(inside)), first(host_store(outside))
+            copied === inside || (copies[copied] = original)
+            return copies
+        end
+        outside in seen && return copies
+        push!(seen, outside)
+        for i in eachindex(outside)
+            isassigned(outside, i) && isassigned(inside, i) &&
+                copied!(copies, seen, outside[i], inside[i])
+        end
+        return copies
+    end
+    T = typeof(outside)
+    isprimitivetype(T) && return copies
+    if ismutabletype(T)
+        outside in seen && return copies
+        push!(seen, outside)
+    end
+    for i in 1:fieldcount(T)
+        isdefined(outside, i) && isdefined(inside, i) &&
+            copied!(copies, seen, getfield(outside, i), getfield(inside, i))
+    end
+    return copies
+end
 
 # The store's contents as a traced vector (an unassigned element as zero), once,
 # outside the loop.
@@ -275,6 +357,8 @@ function emit_segment(state::SegmentState, carries, invariants)
     op = state.op
     fr = fork(state.frame; exits=false)
     bind!(fr, state.keys, invariants)
+    empty!(state.storage.copies)
+    copied!(state.storage.copies, Base.IdSet{Any}(), state.storage.captured, invariants)
     counter = carries[1]
     threads = length(threads!(Any[], state.plans))
     for (j, record) in enumerate(state.storage.records)
@@ -456,12 +540,13 @@ function roll_segment(
         NOT_ROLLED[site] = err isa NotRolled ? err.reason : err.message
         return nothing
     end
-    keys, invariants = traced_captures(
-        fr, captures(op, op isa ForOp ? Any[op.step] : Any[], nothing)
-    )
+    free = captures(op, op isa ForOp ? Any[op.step] : Any[], nothing)
+    keys, invariants = traced_captures(fr, free)
     push!(keys, Bound())
     functions = module_functions()
-    storage = Storage()
+    hosts, seen = Base.IdSet{Any}(), Base.IdSet{Any}()
+    foreach(key -> host_arrays!(hosts, seen, operand(fr, key)), free)
+    storage = Storage(invariants, hosts)
     for _ in 1:MAX_REFINEMENTS
         thread_pending!(fr, plans)
         segment = Segment(limit)
