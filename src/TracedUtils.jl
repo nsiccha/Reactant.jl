@@ -18,6 +18,14 @@ using ..Ops: @opcall
 using GPUArraysCore: @allowscalar
 using ReactantCore: ReactantCore
 using ReactantCore: MissingTracedValue, is_traced, materialize_traced_array
+using ScopedValues: ScopedValues, ScopedValue
+
+# True while tracing a body that `enzyme.batch` applies to each element or slice of its
+# inputs: a broadcast's scalar function, or the function of `Ops.batch`. Enzyme-JAX
+# batches a `stablehlo.if` whose predicate varies across the batch into a loop over the
+# elements, so a scalar method that branches lazily keeps a branch-free form there.
+const BATCHED_BODY = ScopedValue(false)
+within_batched_body() = BATCHED_BODY[]
 
 ReactantCore.materialize_traced_array(x::AbstractArray) = x
 
@@ -1233,17 +1241,19 @@ function elem_apply(f, args::Vararg{Any,Nargs}) where {Nargs}
     resprefix::Symbol = gensym("broadcastresult")
     resargprefix::Symbol = gensym("broadcastresarg")
 
-    mlir_fn_res = make_mlir_fn(
-        f,
-        args,
-        (),
-        string(f) * "_broadcast_scalar",
-        false;
-        toscalar=true,
-        argprefix,
-        resprefix,
-        resargprefix,
-    )
+    mlir_fn_res = ScopedValues.with(BATCHED_BODY => true) do
+        make_mlir_fn(
+            f,
+            args,
+            (),
+            string(f) * "_broadcast_scalar",
+            false;
+            toscalar=true,
+            argprefix,
+            resprefix,
+            resargprefix,
+        )
+    end
     fnwrap = mlir_fn_res.fnwrapped
     func2 = mlir_fn_res.f
     (; result, seen_args, linear_args, linear_results) = mlir_fn_res

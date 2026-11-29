@@ -3833,16 +3833,20 @@ end
         ) for input in inputs
     ]
     argprefix = gensym("batcharg")
-    mlir_fn_res = Reactant.TracedUtils.make_mlir_fn(
-        f,
-        (sample_inputs...,),
-        (),
-        "unbatched_" * string(f),
-        false;
-        args_in_result=:result,
-        do_transpose=false,
-        argprefix,
-    )
+    mlir_fn_res = Reactant.TracedUtils.ScopedValues.with(
+        Reactant.TracedUtils.BATCHED_BODY => true
+    ) do
+        Reactant.TracedUtils.make_mlir_fn(
+            f,
+            (sample_inputs...,),
+            (),
+            "unbatched_" * string(f),
+            false;
+            args_in_result=:result,
+            do_transpose=false,
+            argprefix,
+        )
+    end
 
     func = mlir_fn_res.f
     @assert MLIR.IR.nregions(func) == 1

@@ -359,7 +359,13 @@ function _copy(bc)
     ElType = Broadcast.combine_eltypes(fn, bc.args)
     # Special case a union{} return so we can see the better error message
     if ElType === Union{} || ElType == Any || ElType == TracedRNumber
-        ElType = Core.Typeof(fn(map(first_scalar, bc.args)...))
+        # This call stands in for the batched body `elem_apply` traces, so it is traced
+        # as one: a method that branches lazily on a scalar takes its batched form here.
+        ElType = Core.Typeof(
+            TracedUtils.ScopedValues.with(TracedUtils.BATCHED_BODY => true) do
+                fn(map(first_scalar, bc.args)...)
+            end,
+        )
     end
     if ElType == Any || ElType == Union{}
         throw(AssertionError("Failed to deduce eltype of broadcast of $fn, found $ElType"))
