@@ -1025,6 +1025,33 @@ function Base.sincospi(x::TracedRNumber{T}) where {T}
     return @opcall(sine(T(π) * x)), @opcall(cosine(T(π) * x))
 end
 
+# Base's argument reduction for a real argument: with `n = round(2|x|)` the remainder
+# `r = |x| - n/2` is exact and lies in [-1/4, 1/4], and `n mod 4` selects the quadrant.
+# So the results are exact at integers and half-integers (`sinpi(-3.0) == 0`), and stay
+# accurate for large `x`, where `sin(π * x)` loses every digit to the rounding of `π * x`.
+function _sincospi(x::TracedRNumber{T}) where {T<:Reactant.ReactantFloat}
+    ax = abs(x)
+    n = round(2 * ax, RoundNearest)
+    q = n - 4 * floor(n / 4)
+    # In quadrants 1 and 2 the sine term enters negated. Take the sine of `n/2 - |x|`
+    # there rather than negating `sin(π r)`: at a zero both are `+0.0`, as Base's
+    # `0 - sin(π r)` is, where `-sin(π r)` would be `-0.0`.
+    a = ifelse((q == 1) | (q == 2), muladd(T(0.5), n, -ax), muladd(T(-0.5), n, ax))
+    s = @opcall sine(T(π) * a)
+    c = @opcall cosine(T(π) * a)
+    si = ifelse(q == 0, s, ifelse(q == 1, c, ifelse(q == 2, s, -c)))
+    co = ifelse(q == 0, c, ifelse(q == 1, s, ifelse(q == 2, -c, s)))
+    return ifelse(signbit(x), -si, si), co
+end
+
+Base.sinpi(x::TracedRNumber{<:Reactant.ReactantFloat}) = first(_sincospi(x))
+Base.cospi(x::TracedRNumber{<:Reactant.ReactantFloat}) = last(_sincospi(x))
+Base.sincospi(x::TracedRNumber{<:Reactant.ReactantFloat}) = _sincospi(x)
+function Base.tanpi(x::TracedRNumber{<:Reactant.ReactantFloat})
+    si, co = _sincospi(x)
+    return si / co
+end
+
 function Base.cispi(x::TracedRNumber)
     s, c = sincospi(x)
     return complex(c, s)
