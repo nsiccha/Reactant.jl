@@ -901,10 +901,13 @@ end
         end
         @test err isa FrontendError && occursin("shape", err.message)
 
-        # An unsigned comparison on a signed traced counter is rejected, not
-        # silently signed. (`i` must not be assigned elsewhere: Julia would box it.)
+        # An unsigned comparison on a signed counter is never silently signed: on a
+        # traced counter it is rejected; on a host counter in a rolled segment (an
+        # induction value) it is decided on the bit patterns, or the loop is rolled
+        # as a general loop, its counter traced, and rejected. (`i` must not be
+        # assigned elsewhere: Julia would box it.)
         function unsigned_host(x)
-            i = -2
+            i = -40
             while i < 0
                 x = Core.Intrinsics.ult_int(i, 0) ? x .* 0.25f0 : x .* 0.5f0
                 i += 1
@@ -918,14 +921,20 @@ end
             end
             return x
         end
-        for (f, args) in ((unsigned_host, (R(x),)), (unsigned_traced, (R(x), R(-2))))
-            err = try
-                Reactant.@compile structured(f)(args...)
-            catch e
-                e
-            end
-            @test err isa FrontendError && occursin("unsigned", err.message)
+        unsigned_refused(err) = err isa FrontendError && occursin("unsigned", err.message)
+        compiled_host = try
+            Reactant.@compile structured(unsigned_host)(R(x))
+        catch e
+            e
         end
+        @test unsigned_refused(compiled_host) ||
+            matches(compiled_host(R(x)), unsigned_host(x))
+        err = try
+            Reactant.@compile structured(unsigned_traced)(R(x), R(-2))
+        catch e
+            e
+        end
+        @test unsigned_refused(err)
         function unsigned_counter(x)
             i = UInt32(0)
             while i < UInt32(3)
@@ -1235,6 +1244,24 @@ end
             return total
         end
         @test scalars_agree(total_at_indices, (cells,))
+
+        # A while loop whose carry is traced from the start, with an index it steps
+        # that a dynamic call turns into a `CartesianIndex` (as RK's plates do, their
+        # code inferred without argument types): a segment keeps the index a host
+        # integer, which no traced number can stand in for there.
+        function while_cartesian(u)
+            total = sum(u) * 0.0
+            j = 0
+            n = Base.inferencebarrier(length(u))
+            while j < n
+                j += 1
+                index = Base.inferencebarrier(CartesianIndex)(j)
+                total += @allowscalar u[index]
+            end
+            return total
+        end
+        @test scalars_agree(while_cartesian, (cells,))
+        @test whiles(while_cartesian, cells) == 1
 
         # A host array of numbers read at the loop index is read as a constant
         # there, in a loop rolled for its stores or for its carry.

@@ -322,7 +322,11 @@ function emit_loop(fr::Frame, op::WhileOp)
         outcome isa Conditioned || unsupported(fr, "a loop condition that does not yield")
         outcome.condition === false && return outcome.values
         outcome.condition === true &&
-        (attempts.hold || !traced_and_rollable(outcome.values)) ||
+        (
+            attempts.hold ||
+            !traced_and_rollable(outcome.values) ||
+            segment_first(attempts, previous)
+        ) ||
             break
         emissions = EMISSIONS[]
         previous = carries

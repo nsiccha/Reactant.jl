@@ -53,6 +53,13 @@ function wanted(a::Attempts, rolls::Bool)
            (rolls || a.hold || a.emitting >= ROLL_AFTER[])
 end
 
+# Carries traced from the start: one host iteration first, so that a segment, in
+# which an integer the loop steps stays a host value (an induction value), is
+# tried before the general loop, in which every carry is traced.
+function segment_first(attempts::Attempts, @nospecialize(previous))
+    return previous === nothing && ROLL_HOST_LOOPS[] && attempts.failures < MAX_SEGMENT_FAILURES
+end
+
 failed!(a::Attempts) = (a.failures += 1; a.hold = false; a)
 rolled!(a::Attempts) = (a.hold = true; a)
 
