@@ -4,15 +4,18 @@ using SpecialFunctions: SpecialFunctions
 using Reactant: Ops, Reactant, TracedRNumber, ReactantFloat, ReactantInt, ReactantFloatInt
 using Reactant.Ops: @opcall
 
-for fn in [:digamma, :erf, :erfc, (:loggamma, :lgamma), (:erfinv, :erf_inv)]
+for fn in [:erf, :erfc, (:erfinv, :erf_inv)]
     (fns, fno) = fn isa Tuple ? fn : (fn, fn)
     @eval(function SpecialFunctions.$fns(x::TracedRNumber{<:ReactantFloatInt})
         return @opcall $fno(float(x))
     end)
 end
 
+# `loggamma` and `digamma`
+include("ReactantSpecialFunctionsExt/gamma.jl")
+
 function SpecialFunctions.gamma(x::TracedRNumber{<:ReactantFloat})
-    return exp(@opcall(lgamma(float(x))))
+    return exp(SpecialFunctions.loggamma(x))
 end
 
 function SpecialFunctions.gamma(n::TracedRNumber{<:ReactantInt})
