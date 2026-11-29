@@ -662,6 +662,25 @@ construct_checked(x) = Int(x)
     @test @jit(wide_float(number(1.5))) ≈ 3.0
 end
 
+function sum_type_kept(x)
+    T = eltype(x)
+    S = Core.Compiler.return_type(+, Base.inferencebarrier(Tuple{T,T}))
+    return S === T ? x .+ 1 : x .- 1
+end
+function sum_type_kept_in_world(x)
+    T = eltype(x)
+    world = ccall(:jl_get_tls_world_age, UInt, ())
+    S = Core.Compiler.return_type(Base.inferencebarrier(Tuple{typeof(+),T,T}), world)
+    return S === T ? x .+ 1 : x .- 1
+end
+
+@testset "Core.Compiler.return_type called in a trace" begin
+    # Inference folds a call it can type, so the argument types pass a barrier:
+    # the call is then traced, as when RK computes an element type.
+    @test Array(@jit(sum_type_kept(Reactant.to_rarray([1.0, 2.0])))) ≈ [2.0, 3.0]
+    @test Array(@jit(sum_type_kept_in_world(Reactant.to_rarray([1.0, 2.0])))) ≈ [2.0, 3.0]
+end
+
 @testset "An immutable Ref is a zero-dimensional broadcast operand" begin
     @test Array(@jit(apply_wrapped(Reactant.to_rarray([0.0, 1.0, 2.0])))) ≈ sin.([0.0, 1.0, 2.0])
 end

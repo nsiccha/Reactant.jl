@@ -8,18 +8,19 @@
     return f
 end
 
+# In the current world: Base runs `return_type` in the compiler's own world, where
+# the methods of Reactant's interpreter are not defined.
 @reactant_overlay function Core.Compiler.return_type(@nospecialize(f), t::DataType)
     world = ccall(:jl_get_tls_world_age, UInt, ())
-    args = Any[
-        _return_type, ReactantInterpreter(; world), Tuple{Core.Typeof(f),t.parameters...}
-    ]
-    return ccall(
-        :jl_call_in_typeinf_world, Any, (Ptr{Ptr{Cvoid}}, Cint), args, length(args)
+    return call_with_native(
+        Core.Compiler._return_type,
+        ReactantInterpreter(; world),
+        Tuple{Core.Typeof(f),t.parameters...},
     )
 end
 
 @reactant_overlay function Core.Compiler.return_type(t::DataType, world::UInt)
-    return call_with_native(Base._return_type, ReactantInterpreter(; world), t)
+    return call_with_native(Core.Compiler._return_type, ReactantInterpreter(; world), t)
 end
 
 # Enzyme.jl overlays
