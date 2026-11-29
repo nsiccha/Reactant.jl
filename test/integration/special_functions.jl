@@ -49,6 +49,11 @@ end
     @test SpecialFunctions.logbeta(Int32(2), Int32(4)) ≈ @jit(
         SpecialFunctions.logbeta(ConcreteRNumber(Int32(2)), ConcreteRNumber(Int32(4)))
     )
+    # Arguments whose gamma values overflow, as a beta-binomial likelihood has.
+    for (a, b) in ((0.5, 1.0e5), (50.0, 200.0), (1.0e3, 1.0e3), (400.0, 0.001))
+        @test SpecialFunctions.logbeta(a, b) ≈
+            @jit(SpecialFunctions.logbeta(ConcreteRNumber(a), ConcreteRNumber(b)))
+    end
 end
 
 @testset "erf" begin
@@ -122,6 +127,8 @@ end
         @jit SpecialFunctions.loggammadiv(
         ConcreteRNumber(Int32(150)), ConcreteRNumber(Int32(20))
     )
+    @test SpecialFunctions.loggammadiv(2.5, 500.0) ≈
+        @jit SpecialFunctions.loggammadiv(ConcreteRNumber(2.5), ConcreteRNumber(500.0))
 end
 
 @testset "zeta" begin

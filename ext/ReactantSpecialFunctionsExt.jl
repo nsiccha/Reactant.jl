@@ -44,10 +44,12 @@ end
 
 # SpecialFunctions.gamma_inc_inv
 
+# From log-gamma values: a gamma value overflows past an argument of about 171,
+# and the ratio of two infinities is NaN.
 function SpecialFunctions.loggammadiv(
     a::TracedRNumber{T}, b::TracedRNumber{T}
 ) where {T<:ReactantFloat}
-    return log(SpecialFunctions.gamma(b) / SpecialFunctions.gamma(a + b))
+    return SpecialFunctions.loggamma(b) - SpecialFunctions.loggamma(a + b)
 end
 
 #SpecialFunctions.gamma ...
@@ -59,10 +61,13 @@ function SpecialFunctions.beta(
            SpecialFunctions.gamma(x + y)
 end
 
+# `log(abs(beta(x, y)))`, from log-gamma values (`lgamma` is the logarithm of the
+# absolute value), as `loggammadiv` is.
 function SpecialFunctions.logbeta(
     x::TracedRNumber{T}, y::TracedRNumber{T}
 ) where {T<:ReactantFloatInt}
-    return log(abs(SpecialFunctions.beta(x, y)))
+    return SpecialFunctions.loggamma(x) + SpecialFunctions.loggamma(y) -
+           SpecialFunctions.loggamma(x + y)
 end
 
 #TODO(#2262): sign function
