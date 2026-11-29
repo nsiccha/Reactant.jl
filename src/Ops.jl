@@ -2373,7 +2373,12 @@ end
 end
 
 _loop_seed_value(x) = x
-_loop_seed_value(x::Base.RefValue) = typeof(x)(_loop_seed_value(x[]))
+
+# `@trace while` passes each loop variable in a `Ref{Any}` slot of its own. Seed
+# the value in the slot. A `Ref` the caller keeps in a slot stays the same
+# object, so a condition that runs on the host writes to the caller's `Ref`.
+_loop_seed_slot(x) = _loop_seed_value(x)
+_loop_seed_slot(x::Base.RefValue) = typeof(x)(_loop_seed_value(x[]))
 
 @noinline function while_loop(
     cond_fn::CFn,
@@ -2394,7 +2399,7 @@ _loop_seed_value(x::Base.RefValue) = typeof(x)(_loop_seed_value(x[]))
 
     for (i, prev) in enumerate(args)
         @inbounds traced_args[i] = Reactant.make_tracer(
-            seen_args, _loop_seed_value(prev), (), Reactant.NoStopTracedTrack; track_numbers
+            seen_args, _loop_seed_slot(prev), (), Reactant.NoStopTracedTrack; track_numbers
         )
     end
 
