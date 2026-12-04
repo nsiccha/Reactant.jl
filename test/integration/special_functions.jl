@@ -29,6 +29,105 @@ end
         @jit(SpecialFunctions.digamma(ConcreteRNumber(Int32(2))))
 end
 
+# A scalar argument, here in a traced loop, evaluates `loggamma` and `digamma` by range:
+# a lazy branch picks SpecialFunctions' approximation for that range. A broadcast keeps
+# `chlo.lgamma` and `chlo.digamma`.
+function scalar_loop(f::F, x) where {F}
+    y = similar(x)
+    Reactant.@allowscalar @trace for i in 1:length(x)
+        y[i] = f(x[i])
+    end
+    return y
+end
+function scalar_sum(f::F, x) where {F}
+    s = zero(eltype(x))
+    Reactant.@allowscalar @trace for i in 1:length(x)
+        s = s + f(x[i])
+    end
+    return s
+end
+loggamma_loop(x) = scalar_loop(SpecialFunctions.loggamma, x)
+digamma_loop(x) = scalar_loop(SpecialFunctions.digamma, x)
+loggamma_loop_gradient(x) =
+    Enzyme.gradient(Enzyme.Reverse, v -> scalar_sum(SpecialFunctions.loggamma, v), x)[1]
+digamma_loop_gradient(x) =
+    Enzyme.gradient(Enzyme.Reverse, v -> scalar_sum(SpecialFunctions.digamma, v), x)[1]
+loggamma_derivative(x) = Enzyme.gradient(Enzyme.Reverse, SpecialFunctions.loggamma, x)[1]
+loggamma_second_derivative(x) =
+    Enzyme.autodiff(Enzyme.Forward, loggamma_derivative, Duplicated(x, one(x)))[1]
+
+# |a - b| in units of eps * max(|b|, 1): ULPs from |b| = 1 on, the absolute error below,
+# where a zero of the function makes the relative error meaningless.
+function gamma_error(a, b)
+    (isequal(a, b) || a == b) && return 0.0
+    return abs(a - b) / (eps(typeof(b)) * max(abs(b), 1))
+end
+
+# Each range and its boundaries, poles, tiny and huge arguments, and arguments of a
+# beta-binomial likelihood (a shape plus a count in the hundreds). Not subnormals:
+# XLA on CPU flushes them to zero.
+function gamma_test_points(::Type{T}) where {T}
+    points = T[0, -0.0, 1, 2, 3, 8, -1, -2, -10, -171, 0.5, -0.5, -2.5, -5.0085, -100.3,
+        1.4616321449683622, T(Inf), T(NaN), floatmin(T), -floatmin(T), 1e-20, -1e-20, 1e30]
+    for c in T[0.7315998077392578, 0.2316399812698364, 1.7315998077392578,
+        1.2316399812698364, 1, 2, 8]
+        append!(points, (prevfloat(c), c, nextfloat(c)))
+    end
+    append!(points, range(T(1e-3), T(8); length=401))
+    append!(points, exp.(range(log(T(8)), log(T(1e7)); length=101)))
+    append!(points, range(T(-8.05), T(-0.01); length=161), T(0.37) .+ T.(64:37:900))
+    T === Float64 && append!(points, [0x1p-71, -0x1p-71, 0x1p58, prevfloat(0x1p58), -0x1p53])
+    return points
+end
+
+@testset "loggamma and digamma of a scalar ($T)" for T in (Float64, Float32)
+    x = gamma_test_points(T)
+    xr = Reactant.to_rarray(x)
+    @test maximum(gamma_error.(Array(@jit(loggamma_loop(xr))),
+        first.(SpecialFunctions.logabsgamma.(x)))) <= 8
+    @test maximum(gamma_error.(Array(@jit(digamma_loop(xr))),
+        SpecialFunctions.digamma.(x))) <= 16
+    for (f, op) in ((loggamma_loop, "chlo.lgamma"), (digamma_loop, "chlo.digamma"))
+        hlo = repr(@code_hlo optimize = false f(xr))
+        @test contains(hlo, "stablehlo.if")
+        @test !contains(hlo, op)
+    end
+    @test @jit(SpecialFunctions.loggamma(ConcreteRNumber(T(-3)))) == Inf
+    @test @jit(SpecialFunctions.loggamma(ConcreteRNumber(T(-Inf)))) == Inf
+end
+
+@testset "loggamma and digamma of a broadcast keep the chlo ops" begin
+    xr = Reactant.to_rarray([0.5, 2.5, 10.0])
+    for (f, op) in ((SpecialFunctions.loggamma, "chlo.lgamma"),
+        (SpecialFunctions.digamma, "chlo.digamma"))
+        hlo = repr(@code_hlo optimize = false f.(xr))
+        @test contains(hlo, op)
+        @test !contains(hlo, "stablehlo.if")
+    end
+end
+
+@testset "derivatives of a scalar loggamma and digamma" begin
+    x = filter(gamma_test_points(Float64)) do v
+        isfinite(v) && abs(v) > 1e-200 && abs(v) < 1e6 && !(v <= 0 && isinteger(v))
+    end
+    xr = Reactant.to_rarray(x)
+    @test maximum(gamma_error.(Array(@jit(loggamma_loop_gradient(xr))),
+        SpecialFunctions.digamma.(x))) <= 24
+    @test maximum(gamma_error.(Array(@jit(digamma_loop_gradient(xr))),
+        SpecialFunctions.trigamma.(x))) <= 8
+    for v in (0.3, 1.7, 5.5, 50.0, -2.5)
+        d = @jit Enzyme.autodiff(Enzyme.Forward, SpecialFunctions.loggamma,
+            Duplicated(ConcreteRNumber(v), ConcreteRNumber(1.0)))
+        @test only(d) ≈ SpecialFunctions.digamma(v) rtol = 1e-14
+        # Differentiated once, the derivative is digamma itself; twice, Enzyme
+        # differentiates the branches.
+        @test @jit(loggamma_derivative(ConcreteRNumber(v))) ≈ SpecialFunctions.digamma(v) rtol =
+            1e-14
+        @test @jit(loggamma_second_derivative(ConcreteRNumber(v))) ≈
+            SpecialFunctions.trigamma(v) rtol = 1e-13
+    end
+end
+
 @testset "trigamma" begin
     @test SpecialFunctions.trigamma(0.5) ≈
         @jit(SpecialFunctions.trigamma(ConcreteRNumber(0.5)))
@@ -49,6 +148,11 @@ end
     @test SpecialFunctions.logbeta(Int32(2), Int32(4)) ≈ @jit(
         SpecialFunctions.logbeta(ConcreteRNumber(Int32(2)), ConcreteRNumber(Int32(4)))
     )
+    # Arguments whose gamma values overflow, as a beta-binomial likelihood has.
+    for (a, b) in ((0.5, 1.0e5), (50.0, 200.0), (1.0e3, 1.0e3), (400.0, 0.001))
+        @test SpecialFunctions.logbeta(a, b) ≈
+            @jit(SpecialFunctions.logbeta(ConcreteRNumber(a), ConcreteRNumber(b)))
+    end
 end
 
 @testset "erf" begin
@@ -122,6 +226,8 @@ end
         @jit SpecialFunctions.loggammadiv(
         ConcreteRNumber(Int32(150)), ConcreteRNumber(Int32(20))
     )
+    @test SpecialFunctions.loggammadiv(2.5, 500.0) ≈
+        @jit SpecialFunctions.loggammadiv(ConcreteRNumber(2.5), ConcreteRNumber(500.0))
 end
 
 @testset "zeta" begin

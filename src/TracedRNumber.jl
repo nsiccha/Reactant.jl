@@ -40,6 +40,8 @@ Base.typemax(x::TracedRNumber{T}) where {T} = typemax(typeof(x))
 
 Base.floatmin(::Type{Reactant.TracedRNumber{T}}) where {T} = floatmin(T)
 Base.floatmax(::Type{Reactant.TracedRNumber{T}}) where {T} = floatmax(T)
+Base.floatmin(x::TracedRNumber{T}) where {T} = floatmin(typeof(x))
+Base.floatmax(x::TracedRNumber{T}) where {T} = floatmax(typeof(x))
 
 function Base.nextfloat(x::TracedRNumber{T}) where {T<:AbstractFloat}
     return @opcall next_after(x, typemax(x))
@@ -99,6 +101,77 @@ function Base.show(io::IOty, X::TracedRNumber{T}) where {T,IOty<:Union{IO,IOCont
 end
 
 Base.only(A::TracedRNumber{T}) where {T} = A
+
+# Assigning to a variable with a declared type converts the value first. The traced
+# number is the value of that type inside a compiled function, as it already is for
+# the 8-bit floating-point types. A conversion that Julia checks at run time, such
+# as a floating-point number to an integer, cannot be checked while tracing.
+function converts_without_check(::Type{S}, ::Type{T}) where {S,T}
+    promote_type(S, T) === T && return true
+    T <: AbstractFloat && return S <: Real
+    return T <: Complex{<:AbstractFloat}
+end
+
+for T in Base.uniontypes(Reactant.ReactantPrimitive)
+    T <: Reactant.ReactantFloat8 && continue
+    @eval function Base.convert(::Type{$T}, x::TracedRNumber{S}) where {S}
+        S === $T && return x
+        converts_without_check(S, $T) || throw(
+            ArgumentError(
+                string(
+                    "cannot convert a traced ", S, " to ", $T, ": the conversion ",
+                    "depends on the value. Convert explicitly, with `", $T,
+                    "(x)` or a rounding function.",
+                ),
+            ),
+        )
+        return Reactant.promote_to(TracedRNumber{$T}, x)
+    end
+end
+
+# A declared abstract number type accepts the traced number whose element type
+# belongs to it. `AbstractFloat` also takes any other real, as `float` does.
+for T in (Real, AbstractFloat, Integer, Signed, Unsigned)
+    @eval function Base.convert(::Type{$T}, x::TracedRNumber{S}) where {S}
+        S <: $T && return x
+        if $T === AbstractFloat && S <: Real
+            return Reactant.promote_to(TracedRNumber{float(S)}, x)
+        end
+        throw(
+            ArgumentError(
+                string(
+                    "cannot convert a traced ", S, " to ", $T,
+                    ": the conversion depends on the value.",
+                ),
+            ),
+        )
+    end
+end
+
+# A primitive type applied to a traced number, as in `Float64.(values)`: the traced
+# number of that type, when the conversion cannot fail. Julia checks the others
+# against the value (`Int(1.5)` throws), which tracing cannot do.
+for T in Base.uniontypes(Reactant.ReactantPrimitive)
+    (T === Bool || T <: Reactant.ReactantFloat8) && continue
+    @eval function (::Type{$T})(x::TracedRNumber{S}) where {S}
+        S === $T && return x
+        converts_without_check(S, $T) || throw(
+            ArgumentError(
+                string(
+                    "cannot construct a ", $T, " from a traced ", S, ": the conversion ",
+                    "depends on the value. Round it first, for example with `round`.",
+                ),
+            ),
+        )
+        return Reactant.promote_to(TracedRNumber{$T}, x)
+    end
+end
+
+function Base.convert(
+    ::Type{AbstractArray{T,N}}, x::AbstractArray{TracedRNumber{T},N}
+) where {T<:Reactant.ReactantPrimitive,N}
+    return x
+end
 
 function Base.promote_rule(::Type{TracedRNumber{T}}, ::Type{TracedRNumber{S}}) where {T,S}
     return TracedRNumber{Base.promote_type(T, S)}
@@ -950,6 +1023,33 @@ end
 
 function Base.sincospi(x::TracedRNumber{T}) where {T}
     return @opcall(sine(T(π) * x)), @opcall(cosine(T(π) * x))
+end
+
+# Base's argument reduction for a real argument: with `n = round(2|x|)` the remainder
+# `r = |x| - n/2` is exact and lies in [-1/4, 1/4], and `n mod 4` selects the quadrant.
+# So the results are exact at integers and half-integers (`sinpi(-3.0) == 0`), and stay
+# accurate for large `x`, where `sin(π * x)` loses every digit to the rounding of `π * x`.
+function _sincospi(x::TracedRNumber{T}) where {T<:Reactant.ReactantFloat}
+    ax = abs(x)
+    n = round(2 * ax, RoundNearest)
+    q = n - 4 * floor(n / 4)
+    # In quadrants 1 and 2 the sine term enters negated. Take the sine of `n/2 - |x|`
+    # there rather than negating `sin(π r)`: at a zero both are `+0.0`, as Base's
+    # `0 - sin(π r)` is, where `-sin(π r)` would be `-0.0`.
+    a = ifelse((q == 1) | (q == 2), muladd(T(0.5), n, -ax), muladd(T(-0.5), n, ax))
+    s = @opcall sine(T(π) * a)
+    c = @opcall cosine(T(π) * a)
+    si = ifelse(q == 0, s, ifelse(q == 1, c, ifelse(q == 2, s, -c)))
+    co = ifelse(q == 0, c, ifelse(q == 1, s, ifelse(q == 2, -c, s)))
+    return ifelse(signbit(x), -si, si), co
+end
+
+Base.sinpi(x::TracedRNumber{<:Reactant.ReactantFloat}) = first(_sincospi(x))
+Base.cospi(x::TracedRNumber{<:Reactant.ReactantFloat}) = last(_sincospi(x))
+Base.sincospi(x::TracedRNumber{<:Reactant.ReactantFloat}) = _sincospi(x)
+function Base.tanpi(x::TracedRNumber{<:Reactant.ReactantFloat})
+    si, co = _sincospi(x)
+    return si / co
 end
 
 function Base.cispi(x::TracedRNumber)

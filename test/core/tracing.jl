@@ -595,3 +595,133 @@ end
     x = Reactant.to_rarray([1.0, 2.0, 3.0])
     @test @jit(held(x)) ≈ 14.0
 end
+
+convert_same(x) = convert(Float64, x) * 2
+convert_wider(n) = convert(Float64, n) / 2
+convert_narrower(x) = convert(Float32, x)
+convert_checked(x) = convert(Int, x)
+convert_array(x) = sum(convert(AbstractVector{Float64}, x))
+convert_abstract(x) = convert(AbstractFloat, x) / 2
+convert_integer(x) = convert(Integer, x)
+# An immutable `Ref` holding a function, as a zero-dimensional broadcast operand.
+struct WrappedFunction{F} <: Ref{F}
+    f::F
+end
+Base.getindex(x::WrappedFunction) = x.f
+apply_wrapped(x) = ((g, v) -> g(v)).(WrappedFunction(sin), x)
+
+# The range of a traced number's type, read from the number, as `eps(x)` is.
+wide_float(x) = floatmax(x) > floatmax(Float32) ? 2x : 3x
+
+construct_same(x) = sum(Float64.((x, x)))
+construct_wider(n) = Float64(n) / 2
+construct_checked(x) = Int(x)
+
+@testset "A declared host type and the traced value that stands in for it" begin
+    meets = Reactant.traced_meets_declared_type
+    @test meets(TracedRNumber{Float64}, Float64)
+    @test meets(TracedRNumber{Float64}, AbstractFloat)
+    @test !meets(TracedRNumber{Float64}, Float32)
+    @test !meets(TracedRNumber{Float64}, Int)
+    @test meets(TracedRArray{Float64,1}, AbstractVector{Float64})
+    @test meets(TracedRArray{Float64,2}, AbstractMatrix{Float64})
+    @test meets(TracedRArray{Float64,1}, AbstractVector{<:Real})
+    @test meets(
+        SubArray{
+            TracedRNumber{Float64},1,TracedRArray{Float64,1},Tuple{UnitRange{Int64}},true
+        },
+        AbstractVector{Float64},
+    )
+    @test !meets(TracedRArray{Float64,1}, Vector{Float64})
+    @test !meets(TracedRArray{Float64,1}, AbstractMatrix{Float64})
+    @test !meets(TracedRArray{Float64,1}, AbstractVector{Float32})
+    # A host value is Julia's own business.
+    @test !meets(Float64, Float64)
+    @test !meets(Vector{Float64}, AbstractVector{Float64})
+
+    number(v) = Reactant.to_rarray(v; track_numbers=Number)
+    @test @jit(convert_same(number(1.5))) ≈ 3.0
+    wider = @jit(convert_wider(number(3)))
+    @test wider isa Reactant.AbstractConcreteNumber{Float64}
+    @test wider ≈ 1.5
+    narrower = @jit(convert_narrower(number(0.1)))
+    @test narrower isa Reactant.AbstractConcreteNumber{Float32}
+    @test narrower ≈ Float32(0.1)
+    # Julia checks this conversion against the value, which tracing cannot do.
+    @test_throws ArgumentError @jit(convert_checked(number(1.5)))
+    @test @jit(convert_array(Reactant.to_rarray([1.0, 2.0, 3.5]))) ≈ 6.5
+    # An abstract declared type keeps a traced number that belongs to it.
+    @test @jit(convert_abstract(number(1.5))) ≈ 0.75
+    @test @jit(convert_abstract(number(3))) ≈ 1.5
+    @test @jit(convert_integer(number(3))) == 3
+    @test_throws ArgumentError @jit(convert_integer(number(1.5)))
+    # A primitive type applied to a traced number, as `Float64.(values)` does.
+    @test @jit(construct_same(number(1.5))) ≈ 3.0
+    @test @jit(construct_wider(number(3))) ≈ 1.5
+    @test_throws ArgumentError @jit(construct_checked(number(1.5)))
+    @test @jit(wide_float(number(1.5))) ≈ 3.0
+end
+
+function sum_type_kept(x)
+    T = eltype(x)
+    S = Core.Compiler.return_type(+, Base.inferencebarrier(Tuple{T,T}))
+    return S === T ? x .+ 1 : x .- 1
+end
+function sum_type_kept_in_world(x)
+    T = eltype(x)
+    world = ccall(:jl_get_tls_world_age, UInt, ())
+    S = Core.Compiler.return_type(Base.inferencebarrier(Tuple{typeof(+),T,T}), world)
+    return S === T ? x .+ 1 : x .- 1
+end
+
+@testset "Core.Compiler.return_type called in a trace" begin
+    # Inference folds a call it can type, so the argument types pass a barrier:
+    # the call is then traced, as when RK computes an element type.
+    @test Array(@jit(sum_type_kept(Reactant.to_rarray([1.0, 2.0])))) ≈ [2.0, 3.0]
+    @test Array(@jit(sum_type_kept_in_world(Reactant.to_rarray([1.0, 2.0])))) ≈ [2.0, 3.0]
+end
+
+struct KeepsCode{A}
+    values::A
+    code::Any
+end
+shifted(k::KeepsCode) = k.values .+ 1
+
+@testset "Code an object keeps is not traced into its globals" begin
+    # The `GlobalRef` of a global, and its binding, which refers back to it.
+    code = Expr(:call, GlobalRef(Base, :sin), 1.0)
+    eval(code)
+    k = KeepsCode(Reactant.to_rarray([1.0, 2.0]), code)
+    @test Array(@jit(shifted(k))) ≈ [2.0, 3.0]
+end
+
+@testset "An immutable Ref is a zero-dimensional broadcast operand" begin
+    @test Array(@jit(apply_wrapped(Reactant.to_rarray([0.0, 1.0, 2.0])))) ≈ sin.([0.0, 1.0, 2.0])
+end
+
+scaled_cells(x) = sum(Reactant.aos_to_soa([x[i] * i for i in eachindex(x)]))
+
+@testset "An array of many traced scalars becomes one traced array" begin
+    values = collect(range(0.0, 1.0; length=2000))
+    x = Reactant.to_rarray(values)
+    expected = sum(i * v for (i, v) in enumerate(values))
+    @test Reactant.@allowscalar(@jit(scaled_cells(x))) ≈ expected
+    grid = Reactant.to_rarray(reshape(values[1:6], 2, 3))
+    kept(x) = Reactant.aos_to_soa([x[i, j] for i in 1:2, j in 1:3])
+    @test Array(Reactant.@allowscalar(@jit(kept(grid)))) == reshape(values[1:6], 2, 3)
+end
+
+plain_tracer(x, mode) = Reactant.make_tracer(Reactant.OrderedIdDict(), x, (), mode)
+
+@testset "An array of plain numbers is its own trace, without a copy" begin
+    x = collect(range(0.0, 1.0; length=100_000))
+    @testset "$mode" for mode in (
+        Reactant.TracedSetPath,
+        Reactant.TracedTrack,
+        Reactant.NoStopTracedTrack,
+        Reactant.ConcreteToTraced,
+    )
+        @test plain_tracer(x, mode) === x
+        @test @allocated(plain_tracer(x, mode)) < sizeof(x) ÷ 10
+    end
+end

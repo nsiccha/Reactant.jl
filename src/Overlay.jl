@@ -8,22 +8,29 @@
     return f
 end
 
+# Natively and in the current world: Base runs `return_type` in the compiler's own
+# world, where the methods of Reactant's interpreter are not defined, and an
+# interpreter built in traced code (its constructor rewritten) infers `Union{}`
+# on Julia 1.10.
 @reactant_overlay function Core.Compiler.return_type(@nospecialize(f), t::DataType)
     world = ccall(:jl_get_tls_world_age, UInt, ())
-    args = Any[
-        _return_type, ReactantInterpreter(; world), Tuple{Core.Typeof(f),t.parameters...}
-    ]
-    return ccall(
-        :jl_call_in_typeinf_world, Any, (Ptr{Ptr{Cvoid}}, Cint), args, length(args)
-    )
+    return call_with_native(reactant_return_type, Tuple{Core.Typeof(f),t.parameters...}, world)
 end
 
 @reactant_overlay function Core.Compiler.return_type(t::DataType, world::UInt)
-    return call_with_native(Base._return_type, ReactantInterpreter(; world), t)
+    return call_with_native(reactant_return_type, t, world)
+end
+
+function reactant_return_type(t::DataType, world::UInt)
+    return Core.Compiler._return_type(ReactantInterpreter(; world), t)
 end
 
 # Enzyme.jl overlays
 const WITHIN_AUTODIFF = Ref(false)
+# How many `Enzyme.autodiff` calls enclose the code being traced: code traced at depth `d`
+# is differentiated `d` times. A derivative written with `ignore_derivatives` (the
+# SpecialFunctions extension's `loggamma`) holds only for one differentiation, at depth 1.
+const AUTODIFF_DEPTH = Ref(0)
 
 @reactant_overlay function Enzyme.within_autodiff()
     return WITHIN_AUTODIFF[]
@@ -33,11 +40,13 @@ end
     rmode::Enzyme.Mode, f::FA, args::Vararg{Annotation,Nargs}
 ) where {FA<:Annotation,Nargs}
     original_within_autodiff = WITHIN_AUTODIFF[]
+    AUTODIFF_DEPTH[] += 1
     try
         WITHIN_AUTODIFF[] = true
         return overload_autodiff(rmode, f, args...)
     finally
         WITHIN_AUTODIFF[] = original_within_autodiff
+        AUTODIFF_DEPTH[] -= 1
     end
 end
 
@@ -45,11 +54,13 @@ end
     rmode::Enzyme.Mode, f::FA, args::Vararg{Annotation,Nargs}
 ) where {FA<:Annotation,Nargs}
     original_within_autodiff = WITHIN_AUTODIFF[]
+    AUTODIFF_DEPTH[] += 1
     try
         WITHIN_AUTODIFF[] = true
         return overload_autodiff(rmode, f, args...)
     finally
         WITHIN_AUTODIFF[] = original_within_autodiff
+        AUTODIFF_DEPTH[] -= 1
     end
 end
 
@@ -57,11 +68,13 @@ end
     rmode::Enzyme.Mode, f::FA, rt::Type{A}, args::Vararg{Annotation,Nargs}
 ) where {FA<:Annotation,A<:Annotation,Nargs}
     original_within_autodiff = WITHIN_AUTODIFF[]
+    AUTODIFF_DEPTH[] += 1
     try
         WITHIN_AUTODIFF[] = true
         return overload_autodiff(rmode, f, rt, args...)
     finally
         WITHIN_AUTODIFF[] = original_within_autodiff
+        AUTODIFF_DEPTH[] -= 1
     end
 end
 
@@ -69,11 +82,13 @@ end
     rmode::Enzyme.Mode, f::FA, rt::Type{A}, args::Vararg{Annotation,Nargs}
 ) where {FA<:Annotation,A<:Annotation,Nargs}
     original_within_autodiff = WITHIN_AUTODIFF[]
+    AUTODIFF_DEPTH[] += 1
     try
         WITHIN_AUTODIFF[] = true
         return overload_autodiff(rmode, f, rt, args...)
     finally
         WITHIN_AUTODIFF[] = original_within_autodiff
+        AUTODIFF_DEPTH[] -= 1
     end
 end
 

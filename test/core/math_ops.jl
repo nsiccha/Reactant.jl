@@ -1,5 +1,5 @@
 # Tests for mathematical operations
-using Reactant, Test
+using Reactant, Test, Enzyme
 
 const RunningOnTPU = Reactant.XLA.platform_name(Reactant.XLA.default_backend()) == "tpu"
 const RunningOnCUDA = Reactant.XLA.platform_name(Reactant.XLA.default_backend()) == "cuda"
@@ -139,6 +139,31 @@ end
         @test @jit(angle.(x_ra)) ≈ angle.(x)
         @test @jit(angle.(x_ra)) isa ConcreteRArray{Float32,1}
     end
+end
+
+sinpi_gradient(x) = Enzyme.gradient(Enzyme.Reverse, v -> sum(sinpi.(v)), x)[1]
+
+@testset "sinpi, cospi and tanpi reduce a real argument as Base does ($T)" for T in
+                                                                              (Float32, Float64)
+    x = T[0, -0.0, 1, -1, 2, -3, 0.5, -0.5, 1.5, 2.5, -2.5, 0.25, 1e-30, 123456.5, 0x1p23, 1e17,
+        -1e17, 1e30]
+    append!(x, range(T(-20), T(20); length=401))
+    xr = Reactant.to_rarray(x)
+    for fn in (sinpi, cospi, tanpi)
+        got = Array(@jit(fn.(xr)))
+        want = fn.(x)
+        @test all(zip(got, want)) do (g, w)
+            isequal(g, w) || abs(g - w) <= 4 * eps(T) * max(abs(w), 1)
+        end
+        # exact zeros and infinities, with Base's signs
+        @test all(i -> !(iszero(want[i]) || isinf(want[i])) || isequal(got[i], want[i]),
+            eachindex(x))
+    end
+end
+
+@testset "derivative of sinpi at its zeros" begin
+    x = [2.0, -1.0, 0.0, 0.3, 1.0e6 + 0.25]
+    @test Array(@jit(sinpi_gradient(Reactant.to_rarray(x)))) ≈ π .* cospi.(x)
 end
 
 @testset "isfinite" begin

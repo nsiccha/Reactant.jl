@@ -30,6 +30,8 @@ end
 for T in (
     DataType,
     Module,
+    GlobalRef,
+    Core.Binding,
     Nothing,
     Symbol,
     AbstractChar,
@@ -1184,6 +1186,16 @@ function make_tracer(
 )
     return prev
 end
+
+# A global's name, and the binding that holds the global: neither holds values of
+# the traced object, and a binding refers back to its `GlobalRef` (code an object
+# keeps, an `Expr`, names globals so).
+function make_tracer(
+    seen, @nospecialize(prev::Union{GlobalRef,Core.Binding}), @nospecialize(path), mode; kwargs...
+)
+    mode == TracedToTypes && push!(path, prev)
+    return prev
+end
 append_path(@nospecialize(path), i) = (path..., i)
 
 Base.@nospecializeinfer function make_tracer_via_immutable_constructor(
@@ -1901,6 +1913,19 @@ Base.@nospecializeinfer function make_tracer(
             push!(path, copy(prev))
             seen[prev] = VisitedObject(length(seen) + 1)
             return nothing
+        elseif mode == TracedSetPath ||
+            mode == TracedTrack ||
+            track_numbers === Union{} ||
+            (
+                typeintersect(eltype(RT), track_numbers) === Union{} &&
+                typeintersect(eltype(RT), Complex) === Union{}
+            )
+            # Tracing leaves each element as it is (see `make_tracer(::Number)`), so
+            # the array is its own result: the loop below would copy it and visit
+            # every element to find that out, which dominated tracing a program
+            # that holds large data arrays.
+            seen[prev] = prev
+            return prev
         end
     elseif mode == TracedToTypes
         push!(path, RT)
