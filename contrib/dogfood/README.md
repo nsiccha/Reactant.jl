@@ -57,6 +57,18 @@ published native build by the exact commit in `deps/dogfood_libenzyme.toml`.
 The static matrix exponential regressions also use the StaticArrays revision
 in `stack.json`.
 
+## Structured control flow frontend
+
+`lib/StructuredReactant` is the structured control-flow frontend of the
+draft upstream pull request EnzymeAD/Reactant.jl#3709, with extensions, from
+the `kb/rk-default-lowering` input in `stack.json`. It is a package of its
+own and is not loaded by Reactant. It requires IRStructurizer 0.8, whose
+registered releases require Julia 1.11. On Julia 1.10, develop
+`lib/ReactantCore`, the repository root and `lib/StructuredReactant` by path
+and add IRStructurizer.jl by URL and the commit in `stack.json`, which adds
+Julia 1.10 support. The package's test project finds Reactant through
+`[sources]`, which Julia 1.10 ignores, so develop the same paths there.
+
 ## Compiler source compatibility
 
 This candidate pins an Enzyme-JAX main-based source that provides the Z3

@@ -189,11 +189,17 @@
           "branch": "EnzymeAD/Reactant.jl#3384",
           "commit": "031b875ed528e352a44a015d80952fbf4c0e9b77",
           "source": "LLVM.jl 10 API migration and GPUCompiler 2.11 or later."
+        },
+        {
+          "branch": "kb/rk-default-lowering",
+          "commit": "fb84db00ef119c4d1510d393684a1cce3311cce6",
+          "source": "lib/StructuredReactant, the structured control-flow frontend of draft EnzymeAD/Reactant.jl#3709 at 644a6163 by Anton Oresten, with extensions, and fixes to Reactant's tracing, overlays and special functions. The frontend needs the IRStructurizer.jl input below on Julia 1.10."
         }
       ],
       "integration_notes": [
         "Build libReactantExtra using the Enzyme-JAX and Enzyme revisions in this manifest.",
-        "The static-matrix exponential tests use the StaticArrays.jl input below."
+        "The static-matrix exponential tests use the StaticArrays.jl input below.",
+        "lib/StructuredReactant needs IRStructurizer 0.8. On Julia 1.10 add the IRStructurizer.jl input below by URL and commit: the registered 0.8 releases require Julia 1.11."
       ]
     },
     "Enzyme.jl": {
@@ -221,6 +227,17 @@
           "branch": "kb/all-real-static-exp-20261011",
           "commit": "03fd23a659ad3597c146b650da53a3751878ec8f",
           "source": "Companion static matrix exponential implementation and tests."
+        }
+      ]
+    },
+    "IRStructurizer.jl": {
+      "fork_url": "https://github.com/nsiccha/IRStructurizer.jl.git",
+      "commit": "e3f1351b351e44d7dfe677e8b2b3a8f05dff152e",
+      "inputs": [
+        {
+          "branch": "dogfood",
+          "commit": "e3f1351b351e44d7dfe677e8b2b3a8f05dff152e",
+          "source": "IRStructurizer 0.8.1 with Julia 1.10 support, for lib/StructuredReactant."
         }
       ]
     }
