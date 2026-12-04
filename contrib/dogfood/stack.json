@@ -4,7 +4,7 @@
   "repositories": {
     "Enzyme": {
       "upstream_url": "https://github.com/EnzymeAD/Enzyme.git",
-      "upstream_main": "8fc3136ca458fff85e35b261bbdbddd8d6924513",
+      "upstream_main": "00bc436d4390d15606e51a217817e07d508c2e89",
       "fork_url": "https://github.com/nsiccha/Enzyme.git",
       "inputs": [
         {
@@ -19,17 +19,22 @@
         },
         {
           "branch": "dogfood",
-          "commit": "7eda089c5f91fb78549b95ff5f103874fddb4ece",
+          "commit": "9b12ed29b1f2f463c5fa2e3da4977b6f5b57ae66",
           "source": "Enzyme.jl selects the native library by its exact source commit on dogfood."
+        },
+        {
+          "branch": "repair/custom-rule-lowering-1203",
+          "commit": "e39351a807299c195fbbc1690dee00274cf4cc8a",
+          "source": "LowerEnzymeCustomRulesToFunc: settle redundant hoisted caches before a split call captures its cache operands, keep a frozen cache layout's operands, and refuse to lower when symbol uses cannot be enumerated."
         }
       ],
-      "commit": "0d4d40c11f2b766a7eb452e9a0e8f712d3161e98",
-      "tree": "4bdae974563bca9ef536ed2724be30397dcf95f5",
+      "commit": "8ba1ac41e1742fb3d32125d24de1dd35ced83a47",
+      "tree": "bf89c5b76d3f7f452e6f67231166772a114cc20f",
       "upstream_note": "The unified source contains upstream main, the MLIR custom rules, the native Julia fixes and the recursive subcall tape changes."
     },
     "Enzyme-JAX": {
       "upstream_url": "https://github.com/EnzymeAD/Enzyme-JAX.git",
-      "upstream_main": "888508a15a24a34d2e38e422525457809e06ea78",
+      "upstream_main": "830d977dcfb8330b75e4114c8dd446d631d34fd6",
       "fork_url": "https://github.com/nsiccha/Enzyme-JAX.git",
       "inputs": [
         {
@@ -102,8 +107,8 @@
           "source": "StableHLO if/case reverse: keep adjoints of branch values in the branch"
         }
       ],
-      "commit": "9ac95f920eebfdc233e64bd3b7f801f1e5300cad",
-      "tree": "accf4d9f24271cd0847c19293002bc21d738b0a2",
+      "commit": "cafaabf2d9281c643d04d7a33d73a4ed4c308bdd",
+      "tree": "3ff39f36a20ab838c0b8ee5f75d8f44a9b14518a",
       "superseded_by_upstream": [
         {
           "branch": "complex-zero-constant-folds",
@@ -129,7 +134,7 @@
     },
     "Reactant.jl": {
       "upstream_url": "https://github.com/EnzymeAD/Reactant.jl.git",
-      "upstream_main": "fdcb7de93ece5c12f0b6722d885beb958cffa7b4",
+      "upstream_main": "55713c24eb3d20a6d6ef06b6071e892982c0dc77",
       "fork_url": "https://github.com/nsiccha/Reactant.jl.git",
       "inputs": [
         {
@@ -235,7 +240,7 @@
     }
   ],
   "refreshed": {
-    "date": "2026-11-28",
+    "date": "2026-12-05",
     "source": "Upstream main and audited fork topics"
   }
 }
