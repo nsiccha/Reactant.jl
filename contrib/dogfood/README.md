@@ -44,9 +44,9 @@ branches remain available for upstream review.
 
 ## Native Enzyme.jl
 
-The opt-in test project pins Enzyme.jl 0.13.221 and its bundled EnzymeCore
-to the source in `stack.json`. On Julia 1.12.7 the project resolves LLVM.jl 10.8.1,
-GPUCompiler 2.24.0 and Enzyme_jll 0.0.301+0. Set the Enzyme_jll
+The opt-in test project pins Enzyme.jl 0.13.223 and its bundled EnzymeCore
+to the source in `stack.json`. On Julia 1.12.7 the project resolves LLVM.jl 10.8.3,
+GPUCompiler 2.26.0 and Enzyme_jll 0.0.312+0. Set the Enzyme_jll
 preferences for both libEnzyme and libEnzymeBCLoad to the native build
 identified by that Enzyme.jl revision, selecting the LLVM major used by
 the running Julia. Record the loaded paths and hashes with the Julia version.

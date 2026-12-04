@@ -204,20 +204,20 @@
     },
     "Enzyme.jl": {
       "upstream_url": "https://github.com/EnzymeAD/Enzyme.jl.git",
-      "upstream_main": "9560a9e61e89a62b3d9143d9e8f8bcb9f6e12b85",
+      "upstream_main": "1ec10f8b3f9f8c8bf560f169e472f79659ca4b91",
       "fork_url": "https://github.com/nsiccha/Enzyme.jl.git",
       "inputs": [
         {
           "branch": "dogfood",
-          "commit": "fda38c2d760a29de0a9ec310facaa7d4f2e8830f",
-          "source": "Enzyme.jl 0.13.221 and EnzymeCore 0.8.29 with LLVM.jl 10 support."
+          "commit": "8d569e3360f5c2cd52d46cfac862eeab67d16931",
+          "source": "Enzyme.jl 0.13.223 and EnzymeCore 0.8.29 with LLVM.jl 10 support."
         }
       ],
-      "commit": "fda38c2d760a29de0a9ec310facaa7d4f2e8830f",
-      "tree": "c1694b8ee26e8e9f9d4bb59a475192583b51ca35",
-      "native_artifact": "Enzyme_jll 0.0.301+0 with the native build selected by deps/dogfood_libenzyme.toml at this Enzyme.jl commit.",
-      "selection_note": "Reactant and Enzyme.jl share LLVM.jl 10.8.1 and GPUCompiler 2.24.0 in the Julia 1.12.7 CPU test environment.",
-      "native_source": "5f7ed4259e1d7eb661c3095aee68fa579d8f1d1c"
+      "commit": "8d569e3360f5c2cd52d46cfac862eeab67d16931",
+      "tree": "c8aa1af9dbb644ba5c4de0d2b14fd84e19bd233d",
+      "native_artifact": "Enzyme_jll 0.0.312+0 with the native build selected by deps/dogfood_libenzyme.toml at this Enzyme.jl commit.",
+      "selection_note": "Reactant and Enzyme.jl share LLVM.jl 10.8.3 and GPUCompiler 2.26.0 in the Julia 1.12.7 CPU test environment.",
+      "native_source": "9b12ed29b1f2f463c5fa2e3da4977b6f5b57ae66"
     },
     "StaticArrays.jl": {
       "fork_url": "https://github.com/nsiccha/StaticArrays.jl.git",
