@@ -1,3 +1,5 @@
+using .TracedUtils: get_mlir_data, get_paths, set_paths!
+
 @enum TraceMode begin
     ConcreteToTraced = 1
     TracedTrack = 2
@@ -1259,7 +1261,7 @@ Base.@nospecializeinfer function make_tracer_via_immutable_constructor(
             if mode != TracedToTypes && !(Core.Typeof(xi2) <: FT)
                 if is_traced_number(FT) && xi2 isa unwrapped_eltype(FT)
                     xi2 = FT(xi2)
-                    xi2 = Core.Typeof(xi2)((newpath,), xi2.mlir_data)
+                    xi2 = Core.Typeof(xi2)((newpath,), get_mlir_data(xi2))
                     seen[xi2] = xi2
                     changed = true
                 end
@@ -1380,7 +1382,7 @@ Base.@nospecializeinfer function make_tracer_unknown(
             if mode != TracedToTypes && !(Core.Typeof(xi2) <: FT)
                 if is_traced_number(FT) && xi2 isa unwrapped_eltype(FT)
                     xi2 = FT(xi2)
-                    xi2 = Core.Typeof(xi2)((newpath,), xi2.mlir_data)
+                    xi2 = Core.Typeof(xi2)((newpath,), get_mlir_data(xi2))
                     seen[xi2] = xi2
                     changed = true
                 elseif !ismutabletype(FT) &&
@@ -1400,7 +1402,7 @@ Base.@nospecializeinfer function make_tracer_unknown(
                             # Correct the path for the wrapped scalar
                             sub_path = append_path(newpath, j)
                             val_wrapped = Core.Typeof(val_wrapped)(
-                                (sub_path,), val_wrapped.mlir_data
+                                (sub_path,), get_mlir_data(val_wrapped)
                             )
                             seen[val_wrapped] = val_wrapped
                             flds_sub[j] = val_wrapped
@@ -1582,25 +1584,25 @@ Base.@nospecializeinfer function make_tracer(
         throw("Cannot trace existing trace type")
     end
     if mode == TracedToTypes
-        push!(path, MLIR.IR.type(prev.mlir_data))
+        push!(path, MLIR.IR.type(get_mlir_data(prev)))
         return nothing
     end
     if mode == TracedTrack
-        TracedUtils.set_paths!(prev, (TracedUtils.get_paths(prev)..., path))
+        set_paths!(prev, (get_paths(prev)..., path))
         if !haskey(seen, prev)
             return seen[prev] = prev
         end
         return prev
     end
     if mode == NoStopTracedTrack
-        TracedUtils.set_paths!(prev, (TracedUtils.get_paths(prev)..., path))
+        set_paths!(prev, (get_paths(prev)..., path))
         if !haskey(seen, prev)
             seen[prev] = prev # don't return!
         end
         return prev
     end
     if mode == TracedSetPath
-        TracedUtils.set_paths!(prev, (TracedUtils.get_paths(prev)..., path))
+        set_paths!(prev, (get_paths(prev)..., path))
         if haskey(seen, prev)
             return seen[prev]
         end
@@ -1609,7 +1611,7 @@ Base.@nospecializeinfer function make_tracer(
         elseif tobatch !== nothing
             error("This should not happen...")
         else
-            TracedRArray{T,N}((path,), prev.mlir_data, size(prev))
+            TracedRArray{T,N}((path,), get_mlir_data(prev), size(prev))
         end
         seen[prev] = res
         return res
@@ -1671,34 +1673,34 @@ Base.@nospecializeinfer function make_tracer(
         throw("Cannot trace existing trace type")
     end
     if mode == TracedToTypes
-        push!(path, MLIR.IR.type(prev.mlir_data))
+        push!(path, MLIR.IR.type(get_mlir_data(prev)))
         return nothing
     end
     if mode == TracedTrack
-        TracedUtils.set_paths!(prev, (TracedUtils.get_paths(prev)..., path))
+        set_paths!(prev, (get_paths(prev)..., path))
         if !haskey(seen, prev)
             return seen[prev] = prev
         end
         return prev
     end
     if mode == NoStopTracedTrack
-        TracedUtils.set_paths!(prev, (TracedUtils.get_paths(prev)..., path))
+        set_paths!(prev, (get_paths(prev)..., path))
         if !haskey(seen, prev)
             seen[prev] = prev # don't return!
         end
         return prev
     end
     if mode == TracedSetPath
-        TracedUtils.set_paths!(prev, (TracedUtils.get_paths(prev)..., path))
+        set_paths!(prev, (get_paths(prev)..., path))
         if haskey(seen, prev)
             return seen[prev]
         end
         res = if toscalar
             TracedRNumber{T}((path,), nothing)
         elseif tobatch !== nothing
-            TracedRArray{T,length(tobatch)}((path,), prev.mlir_data, tobatch)
+            TracedRArray{T,length(tobatch)}((path,), get_mlir_data(prev), tobatch)
         else
-            TracedRNumber{T}((path,), prev.mlir_data)
+            TracedRNumber{T}((path,), get_mlir_data(prev))
         end
         seen[prev] = res
         return res
@@ -1755,21 +1757,21 @@ Base.@nospecializeinfer function make_tracer(
         throw("Cannot have MissingTracedValue as function call argument.")
     end
     if mode == TracedTrack
-        TracedUtils.set_paths!(prev, (TracedUtils.get_paths(prev)..., path))
+        set_paths!(prev, (get_paths(prev)..., path))
         if !haskey(seen, prev)
             return seen[prev] = prev
         end
         return prev
     end
     if mode == NoStopTracedTrack
-        TracedUtils.set_paths!(prev, (TracedUtils.get_paths(prev)..., path))
+        set_paths!(prev, (get_paths(prev)..., path))
         if !haskey(seen, prev)
             seen[prev] = prev # don't return!
         end
         return prev
     end
     if mode == TracedSetPath
-        TracedUtils.set_paths!(prev, (TracedUtils.get_paths(prev)..., path))
+        set_paths!(prev, (get_paths(prev)..., path))
         haskey(seen, prev) && return seen[prev]
         res = MissingTracedValue((path,))
         seen[res] = res
@@ -1811,7 +1813,7 @@ Base.@nospecializeinfer function make_tracer(
             error("Unsupported runtime $runtime")
         else
             if mode == TracedTrack || mode == NoStopTracedTrack
-                res = TracedRNumber{RT}((path,), broadcast_to_size(prev, ()).mlir_data)
+                res = TracedRNumber{RT}((path,), get_mlir_data(broadcast_to_size(prev, ())))
                 if Base.ismutable(prev) && !haskey(seen, prev)
                     return seen[prev] = res
                 end
@@ -1819,7 +1821,7 @@ Base.@nospecializeinfer function make_tracer(
                 return res
             elseif mode == TracedSetPath
                 haskey(seen, prev) && return seen[prev]
-                res = TracedRNumber{RT}((path,), broadcast_to_size(prev, ()).mlir_data)
+                res = TracedRNumber{RT}((path,), get_mlir_data(broadcast_to_size(prev, ())))
                 seen[prev] = res
                 return res
             elseif mode == TracedToConcrete

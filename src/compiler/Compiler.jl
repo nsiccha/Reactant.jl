@@ -19,6 +19,7 @@ import ..Reactant:
     TracedType,
     MPI_REQUEST_WIDTH
 import Reactant: OptimizeCommunicationOptions, ShardyPropagationOptions, CompileOptions
+using ..Reactant.TracedUtils: get_mlir_data, get_paths
 using Reactant_jll: Reactant_jll
 
 include("Macros.jl")
@@ -393,7 +394,7 @@ Base.@nospecializeinfer function compile_mlir!(
         # `deduplicate-gpu-modules` merges structurally identical kernels before they are compiled to
         # binaries; the host wrappers that launch them then differ only in name, so
         # `remove-duplicate-func-def` merges those before `lower-jit` compiles each one.
-        jit = "deduplicate-gpu-modules,convert-polygeist-to-llvm{backend=cuda preserve-xla-funcs=true cuda-get-kernel=$(cuda_get_kernel)},strip-gpu-info,nvvm-attach-target{chip=$(cubinChip) features=$(cubinFeatures()) O=$(cuOptLevel[])},enzymexla-gpu-module-to-binary{format=$(cubinFormat[]) toolkit=$toolkit parallel=true},remove-duplicate-func-def,lower-jit,symbol-dce"
+        jit = "strip-gpu-info,deduplicate-gpu-modules,convert-polygeist-to-llvm{backend=cuda preserve-xla-funcs=true cuda-get-kernel=$(cuda_get_kernel)},nvvm-attach-target{chip=$(cubinChip) features=$(cubinFeatures()) O=$(cuOptLevel[])},enzymexla-gpu-module-to-binary{format=$(cubinFormat[]) toolkit=$toolkit parallel=true},remove-duplicate-func-def,lower-jit,symbol-dce"
     end
 
     recognize_comms = true
@@ -1021,9 +1022,11 @@ Base.@nospecializeinfer function compile_mlir!(
 
                     pad_op = MLIR.Dialects.stablehlo.pad(
                         results[i],
-                        Reactant.TracedUtils.promote_to(
-                            TracedRNumber{Reactant.unwrapped_eltype(res)}, 0
-                        ).mlir_data;
+                        get_mlir_data(
+                            Reactant.TracedUtils.promote_to(
+                                TracedRNumber{Reactant.unwrapped_eltype(res)}, 0
+                            ),
+                        );
                         edge_padding_low=MLIR.IR.DenseArrayAttribute(
                             fill(0, length(padding))
                         ),

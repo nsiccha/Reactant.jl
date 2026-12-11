@@ -4,7 +4,7 @@
   "repositories": {
     "Enzyme": {
       "upstream_url": "https://github.com/EnzymeAD/Enzyme.git",
-      "upstream_main": "00bc436d4390d15606e51a217817e07d508c2e89",
+      "upstream_main": "99ffcd64c3555e4cc5c6926bf39842af50988ea3",
       "fork_url": "https://github.com/nsiccha/Enzyme.git",
       "inputs": [
         {
@@ -19,7 +19,7 @@
         },
         {
           "branch": "dogfood",
-          "commit": "ae06f9b19a37fefa524436b700abd2eac88d57d3",
+          "commit": "f9225657e64b02071fd140272d7f8631feee9e44",
           "source": "Enzyme.jl selects the native library by its exact source commit on dogfood."
         },
         {
@@ -28,23 +28,18 @@
           "source": "LowerEnzymeCustomRulesToFunc: settle redundant hoisted caches before a split call captures its cache operands, keep a frozen cache layout's operands, and refuse to lower when symbol uses cannot be enumerated."
         }
       ],
-      "commit": "f12db997a314a637709ae0f6d0d7325efafcb31c",
-      "tree": "4505487eaac240e0c93f4411ae8ffa19b97b710d",
+      "commit": "2aec3f2cc46206c4bd62966e6f89052416274b9d",
+      "tree": "72e788f0f864e3142aad3e86bd0fe6186d31f73e",
       "upstream_note": "The unified source contains upstream main, the MLIR custom rules, the native Julia fixes and the recursive subcall tape changes."
     },
     "Enzyme-JAX": {
       "upstream_url": "https://github.com/EnzymeAD/Enzyme-JAX.git",
-      "upstream_main": "830d977dcfb8330b75e4114c8dd446d631d34fd6",
+      "upstream_main": "32032687f3607abea34561d84c63664dae76e16b",
       "fork_url": "https://github.com/nsiccha/Enzyme-JAX.git",
       "inputs": [
         {
           "branch": "enzymexla-linalg-svd-derivatives",
           "commit": "6759ed4ca4606b96be71a976f10d3e0a139c4779"
-        },
-        {
-          "branch": "convert-convert-float-exact",
-          "commit": "a921925c47e247295b3937f6b6b45b678cd18dac",
-          "source": "Local topic, not published; fix compiled in build dogfood-c94e74b6-r1, convertconvert.mlir expectations corrected afterwards"
         },
         {
           "branch": "complex-abs-derivatives",
@@ -65,11 +60,6 @@
           "branch": "fix/reduce-pad-multiplicity",
           "commit": "f21a998c26dfb31ab6fb4901504540e6a0810e3b",
           "source": "Local upstream-main topic, unpublished; independently Astra reviewed. C++ and all MLIR inputs match compiled 1817/e72; final delta is one FileCheck comment. Corrected 1417/1417 lit, both focused RUN lines, 148 directive and 193 numeric mutations pass. Combined gordito library and default per-lane/Gaussian 60/60 plus exact original reproducer pass. The 2026-10-02 accepted artifact SHA256 was 4a65db9203a7a59f8204a9424aa73f326ee944cff4b400fab25d508fc5db6fba; the refreshed compiler sources require their own build and acceptance receipt."
-        },
-        {
-          "branch": "fix-float-convertconvert-20261003",
-          "commit": "c3debdaa70580ea753b3fb3b2b564dac4176e86b",
-          "source": "ConvertConvertFloat: drop the intermediate conversion only when it is exact"
         },
         {
           "branch": "fix/strided-dot-result-extents",
@@ -107,8 +97,8 @@
           "source": "StableHLO if/case reverse: keep adjoints of branch values in the branch"
         }
       ],
-      "commit": "21d237b9dd46ffedeca63c5675c6bdee1f4710a8",
-      "tree": "e1cd4d35dbf0370e836e183cd73bd709212354a7",
+      "commit": "2664afe42aa9306049d0bc32886ec5d50824a9b4",
+      "tree": "8095a039282e5244a4b1f18e61160bc1db0e5837",
       "superseded_by_upstream": [
         {
           "branch": "complex-zero-constant-folds",
@@ -129,12 +119,26 @@
           "source": "Published nsiccha/Enzyme-JAX topic, draft EnzymeAD/Enzyme-JAX#3301; contains 56d19abb7d902c732ad3061e2961617b1b578a38, runtime-accepted in build dogfood-b40b1c08-r2; the complex WORK allocation was compiled and runtime-checked in build svd-099f61ea-r1",
           "superseded_by": "EnzymeAD/Enzyme-JAX#3446 (39e53ef7): complex gesdd rwork placement, LAPACK 3.7 rwork bound and complex WORK sizing; supersedes draft EnzymeAD/Enzyme-JAX#3301",
           "dropped_in": "2026-10-13 refresh"
+        },
+        {
+          "branch": "convert-convert-float-exact",
+          "commit": "a921925c47e247295b3937f6b6b45b678cd18dac",
+          "source": "Local topic, not published; fix compiled in build dogfood-c94e74b6-r1, convertconvert.mlir expectations corrected afterwards",
+          "superseded_by": "EnzymeAD/Enzyme-JAX#4078 (4eabe279), lossless conversion check and regression tests",
+          "dropped_in": "2026-12-12 refresh"
+        },
+        {
+          "branch": "fix-float-convertconvert-20261003",
+          "commit": "c3debdaa70580ea753b3fb3b2b564dac4176e86b",
+          "source": "ConvertConvertFloat: drop the intermediate conversion only when it is exact",
+          "superseded_by": "EnzymeAD/Enzyme-JAX#4078 (4eabe279), lossless conversion check and regression tests",
+          "dropped_in": "2026-12-12 refresh"
         }
       ]
     },
     "Reactant.jl": {
       "upstream_url": "https://github.com/EnzymeAD/Reactant.jl.git",
-      "upstream_main": "55713c24eb3d20a6d6ef06b6071e892982c0dc77",
+      "upstream_main": "24da87b48becfa45da68236ae6acfafe7e4b06ee",
       "fork_url": "https://github.com/nsiccha/Reactant.jl.git",
       "inputs": [
         {
@@ -209,15 +213,15 @@
       "inputs": [
         {
           "branch": "dogfood",
-          "commit": "8d569e3360f5c2cd52d46cfac862eeab67d16931",
+          "commit": "0b1958ee91c595a01e94d7d53bb948f3726fc9ba",
           "source": "Enzyme.jl 0.13.223 and EnzymeCore 0.8.29 with LLVM.jl 10 support."
         }
       ],
-      "commit": "8d569e3360f5c2cd52d46cfac862eeab67d16931",
-      "tree": "c8aa1af9dbb644ba5c4de0d2b14fd84e19bd233d",
+      "commit": "0b1958ee91c595a01e94d7d53bb948f3726fc9ba",
+      "tree": "f81d2daefb4143828da7a6e2cb22311057cea5ac",
       "native_artifact": "Enzyme_jll 0.0.312+0 with the native build selected by deps/dogfood_libenzyme.toml at this Enzyme.jl commit.",
-      "selection_note": "Reactant and Enzyme.jl share LLVM.jl 10.8.3 and GPUCompiler 2.26.0 in the Julia 1.12.7 CPU test environment.",
-      "native_source": "9b12ed29b1f2f463c5fa2e3da4977b6f5b57ae66"
+      "selection_note": "The opt-in test pin includes the same_or_one fix for the batch width of a StackedBatchDuplicated in Vector Mode AD.",
+      "native_source": "53a4fcd81ca376541eefbefbdab3ee4e3a13fd47"
     },
     "StaticArrays.jl": {
       "fork_url": "https://github.com/nsiccha/StaticArrays.jl.git",
@@ -257,7 +261,7 @@
     }
   ],
   "refreshed": {
-    "date": "2026-12-05",
+    "date": "2026-12-12",
     "source": "Upstream main and audited fork topics"
   }
 }
