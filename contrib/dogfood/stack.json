@@ -213,15 +213,15 @@
       "inputs": [
         {
           "branch": "dogfood",
-          "commit": "0b1958ee91c595a01e94d7d53bb948f3726fc9ba",
+          "commit": "cba2113d0b5784140f75fc672e22e484c8f70580",
           "source": "Enzyme.jl 0.13.223 and EnzymeCore 0.8.29 with LLVM.jl 10 support."
         }
       ],
-      "commit": "0b1958ee91c595a01e94d7d53bb948f3726fc9ba",
-      "tree": "f81d2daefb4143828da7a6e2cb22311057cea5ac",
+      "commit": "cba2113d0b5784140f75fc672e22e484c8f70580",
+      "tree": "9daf9b66ba765d3f8218caabf07be2645e069180",
       "native_artifact": "Enzyme_jll 0.0.312+0 with the native build selected by deps/dogfood_libenzyme.toml at this Enzyme.jl commit.",
       "selection_note": "The opt-in test pin includes the same_or_one fix for the batch width of a StackedBatchDuplicated in Vector Mode AD.",
-      "native_source": "53a4fcd81ca376541eefbefbdab3ee4e3a13fd47"
+      "native_source": "80686675b459439312697e140c94f3286cb2def0"
     },
     "StaticArrays.jl": {
       "fork_url": "https://github.com/nsiccha/StaticArrays.jl.git",
