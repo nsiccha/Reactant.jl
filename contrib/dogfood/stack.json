@@ -19,7 +19,7 @@
         },
         {
           "branch": "dogfood",
-          "commit": "80686675b459439312697e140c94f3286cb2def0",
+          "commit": "97e92095e02eb5ac0a1eeb58f9a9aed3dd14e51d",
           "source": "Enzyme.jl selects the native library by its exact source commit on dogfood."
         },
         {
@@ -28,13 +28,13 @@
           "source": "LowerEnzymeCustomRulesToFunc: settle redundant hoisted caches before a split call captures its cache operands, keep a frozen cache layout's operands, and refuse to lower when symbol uses cannot be enumerated."
         }
       ],
-      "commit": "8346cf3b64c275e58347c8cc2639114d5fb8041b",
-      "tree": "1f6faa7d962c14cfb4070a1ed6d070ac66206b3f",
+      "commit": "fa0aadb325abda14788d32484b49895d181ea702",
+      "tree": "bdb8c25e612f6597298895b6b5813cb12c11eb5f",
       "upstream_note": "The unified source contains upstream main, the MLIR custom rules, the native Julia fixes and the recursive subcall tape changes."
     },
     "Enzyme-JAX": {
       "upstream_url": "https://github.com/EnzymeAD/Enzyme-JAX.git",
-      "upstream_main": "32032687f3607abea34561d84c63664dae76e16b",
+      "upstream_main": "0d0f49a5da4f77ef15b628632f527e52da63bcf3",
       "fork_url": "https://github.com/nsiccha/Enzyme-JAX.git",
       "inputs": [
         {
@@ -97,8 +97,8 @@
           "source": "StableHLO if/case reverse: keep adjoints of branch values in the branch"
         }
       ],
-      "commit": "5761b9807c616045473a91db1692a5549b0ea094",
-      "tree": "73b6c533958b3736ff6c7a58b35caa98ef2c5623",
+      "commit": "514a8a55e7b77ac511fc2f65308eb9e3d613b151",
+      "tree": "5b9f7e895737f49697a51df41efd79c6ff31cf07",
       "superseded_by_upstream": [
         {
           "branch": "complex-zero-constant-folds",
