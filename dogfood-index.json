@@ -3,14 +3,14 @@
   "line": {
     "repo": "nsiccha/Reactant.jl",
     "ref": "dogfood",
-    "sha": "62f256de95dcbf1819b966e1815e3a29dae99736"
+    "sha": "072c2cd0077f6b2fcb61be76a650a918facdf81d"
   },
   "upstream": {
     "repo": "EnzymeAD/Reactant.jl",
     "ref": "main",
     "sha": "24da87b48becfa45da68236ae6acfafe7e4b06ee"
   },
-  "prepared_at": "2026-12-14T03:03:12+00:00",
+  "prepared_at": "2026-12-14T04:01:41+00:00",
   "problems": [
     {
       "id": "view-scalar-index",
@@ -5633,6 +5633,60 @@
           "result": "passed",
           "native_build": "8aa99a016f2a3348b400aa5274f8ef5b8ef20bd2eb9c91ceebc0f88bb6139eb8",
           "detail": "Built in this sweep with Reactant.jl 62f256de95dc's cuda13 config (CUDA 13.2.1, no override), Ubuntu clang version 18.1.8 (20ubuntu8), Enzyme-JAX 976efe4d924a and Enzyme 501f7424c86a. It loaded on CUDA:0 NVIDIA GeForce RTX 5060 Ti and passed the device, jit and reverse-while checks of accept.jl."
+        }
+      ]
+    },
+    {
+      "id": "polygamma-order-type",
+      "role": "fix",
+      "title": "trigamma and polygamma stop with a MethodError for a Float32 argument or a literal order",
+      "summary": "chlo.polygamma takes the order and the argument in one element type, but the SpecialFunctions extension passed trigamma's order as a Float64 constant and converted polygamma's two arguments separately. A traced Float32, Float16 or BFloat16 argument had no method in trigamma, nor in polygamma with an integer order, and a literal order as in polygamma.(2, x) had none for any type. The order now takes the argument's type, so the result has the argument's float type, as in SpecialFunctions.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/EnzymeAD/Reactant.jl/pull/3776",
+          "relation": "fixes"
+        },
+        {
+          "url": "https://github.com/EnzymeAD/Reactant.jl/issues/2262",
+          "relation": "related"
+        }
+      ],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "072c2cd0077f6b2fcb61be76a650a918facdf81d",
+            "title": "Give polygamma's order the argument's float type, so trigamma takes Float32",
+            "original": [
+              "072c2cd0077f6b2fcb61be76a650a918facdf81d"
+            ]
+          }
+        ],
+        "why_together": "One commit: the polygamma methods of upstream pull request 3776, unchanged, and tests in three float types."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "24da87b48becfa45da68236ae6acfafe7e4b06ee",
+          "result": "passed",
+          "detail": "Reactant 072c2cd0077f with Enzyme-JAX 976efe4d924a, compiled Enzyme 501f7424c86a and Enzyme.jl cba2113d0b57. 192 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/special_functions.jl"
+          ],
+          "julia": "1.12.7",
+          "native_build": "2cb9a622c846fc95f64c9aba24bbcf5560b54ac2cccf846af063d7be71713740"
+        },
+        {
+          "base": "24da87b48becfa45da68236ae6acfafe7e4b06ee",
+          "result": "passed",
+          "detail": "The structured frontend's test environment on Julia 1.10.12: Reactant 072c2cd0077f with Enzyme-JAX 976efe4d924a, compiled Enzyme 501f7424c86a and Enzyme.jl cba2113d0b57. 192 assertions passed, 0 failed, 0 errored and 0 were marked broken.",
+          "tests": [
+            "test/integration/special_functions.jl"
+          ],
+          "julia": "1.10.12",
+          "native_build": "2cb9a622c846fc95f64c9aba24bbcf5560b54ac2cccf846af063d7be71713740"
         }
       ]
     }
