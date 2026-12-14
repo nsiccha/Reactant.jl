@@ -33,14 +33,27 @@ end
 # SpecialFunctions.invdigamma
 
 function SpecialFunctions.trigamma(x::TracedRNumber{<:ReactantFloatInt})
-    #TODO(#2262): change Ops definition
-    return @opcall(polygamma(@opcall(constant(Float64(1))), float(x)))
+    return @opcall polygamma(1, float(x))
 end
 
 function SpecialFunctions.polygamma(
-    n::TracedRNumber{<:ReactantFloatInt}, x::TracedRNumber{<:ReactantFloatInt}
+    n::TracedRNumber{<:ReactantInt}, x::TracedRNumber{<:ReactantFloatInt}
 )
-    return @opcall polygamma(float(n), float(x))
+    return @opcall polygamma(n, float(x))
+end
+
+function SpecialFunctions.polygamma(n::Integer, x::TracedRNumber{<:ReactantFloatInt})
+    return @opcall polygamma(n, float(x))
+end
+
+function SpecialFunctions.polygamma(
+    n::TracedRNumber{<:ReactantFloat}, x::TracedRNumber{<:ReactantFloatInt}
+)
+    fx = float(x)
+    T = promote_type(Reactant.unwrapped_eltype(n), Reactant.unwrapped_eltype(fx))
+    return @opcall polygamma(
+        Reactant.promote_to(TracedRNumber{T}, n), Reactant.promote_to(TracedRNumber{T}, fx)
+    )
 end
 
 # SpecialFunctions.gamma_inc

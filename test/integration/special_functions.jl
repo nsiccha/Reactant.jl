@@ -135,6 +135,41 @@ end
         @jit(SpecialFunctions.trigamma(ConcreteRNumber(Int32(2))))
 end
 
+# `chlo.polygamma` takes the order and the argument in one element type, so the result
+# has the argument's float type whatever the type of the order.
+polygamma_order_2(x) = SpecialFunctions.polygamma(2, x)
+polygamma_broadcast_order_2(x) = SpecialFunctions.polygamma.(2, x)
+@testset "trigamma and polygamma in $T" for T in (Float16, Float32, Float64)
+    x = T[0.5, 2, 3.5]
+    n = [1, 2, 3]
+    xr = Reactant.to_rarray(x)
+    rtol = 32 * eps(T)
+
+    @test @jit(SpecialFunctions.trigamma(ConcreteRNumber(x[1]))) isa ConcreteRNumber{T}
+    for (res, expected) in (
+        (@jit(SpecialFunctions.trigamma.(xr)), SpecialFunctions.trigamma.(x)),
+        (@jit(polygamma_broadcast_order_2(xr)), SpecialFunctions.polygamma.(2, x)),
+        (
+            @jit(SpecialFunctions.polygamma.(Reactant.to_rarray(n), xr)),
+            SpecialFunctions.polygamma.(n, x),
+        ),
+        (
+            @jit(SpecialFunctions.polygamma.(Reactant.to_rarray(T.(n)), xr)),
+            SpecialFunctions.polygamma.(n, x),
+        ),
+    )
+        @test eltype(res) === T
+        @test Array(res) ≈ expected rtol = rtol
+    end
+    for res in (
+        @jit(polygamma_order_2(ConcreteRNumber(x[2]))),
+        @jit(SpecialFunctions.polygamma(ConcreteRNumber(2), ConcreteRNumber(x[2]))),
+    )
+        @test res isa ConcreteRNumber{T}
+        @test res ≈ SpecialFunctions.polygamma(2, x[2]) rtol = rtol
+    end
+end
+
 @testset "beta" begin
     @test SpecialFunctions.beta(0.5, 0.6) ≈
         @jit(SpecialFunctions.beta(ConcreteRNumber(0.5), ConcreteRNumber(0.6)))
