@@ -271,6 +271,29 @@ end
     @test SpecialFunctions.zeta.(Array(s), Array(z)) ≈ @jit SpecialFunctions.zeta.(s, z)
 end
 
+zeta_order_2(x) = SpecialFunctions.zeta.(2, x)
+@testset "zeta argument promotion" begin
+    for T in (Float16, Float32, Float64)
+        x = T[0.5, 1.5, 3.5]
+        xr = Reactant.to_rarray(x)
+        n = Int32[2, 3, 4]
+        nr = Reactant.to_rarray(n)
+        for (res, expected) in (
+            (@jit(zeta_order_2(xr)), SpecialFunctions.zeta.(2, x)),
+            (@jit(SpecialFunctions.zeta.(nr, xr)), SpecialFunctions.zeta.(n, x)),
+        )
+            @test eltype(res) == T
+            @test Array(res) ≈ expected rtol = 32 * eps(T)
+        end
+    end
+    for (s, z) in ((2, 3), (2.5f0, 1.5), (2.5, 1.5f0))
+        res = @jit SpecialFunctions.zeta(ConcreteRNumber(s), ConcreteRNumber(z))
+        expected = SpecialFunctions.zeta(s, z)
+        @test res isa ConcreteRNumber{typeof(expected)}
+        @test res ≈ expected
+    end
+end
+
 # These tests require execution, rather than only generating Bessel op names.
 _besselix_values(n, x) = SpecialFunctions.besselix.(n, x)
 function _besselix_gradient(x, n)

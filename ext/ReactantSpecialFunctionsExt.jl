@@ -134,10 +134,12 @@ include("ReactantSpecialFunctionsExt/bessel.jl")
 
 #Elliptic Integrals
 
-function SpecialFunctions.zeta(
-    z::TracedRNumber{T}, s::TracedRNumber{T}
-) where {T<:ReactantFloatInt}
-    return @opcall zeta(z, s)
+# SpecialFunctions.zeta promotes the arguments together and applies float
+# before calling _zeta. CHLO requires both operands to have that same type.
+function SpecialFunctions._zeta(
+    s::TracedRNumber{T}, z::TracedRNumber{T}
+) where {T<:ReactantFloat}
+    return @opcall zeta(s, z)
 end
 
 end # module ReactantSpecialFunctionsExt
