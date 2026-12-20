@@ -28,8 +28,8 @@
           "source": "LowerEnzymeCustomRulesToFunc: settle redundant hoisted caches before a split call captures its cache operands, keep a frozen cache layout's operands, and refuse to lower when symbol uses cannot be enumerated."
         }
       ],
-      "commit": "02be543f7e8bc66e16e5ee30c908b0e551c8e745",
-      "tree": "1c44b05df5ce13479325711cde26bfa30f579777",
+      "commit": "1ff7054c0b842dd656245388201169b1e92cb5ef",
+      "tree": "943ba12bc88f5c4b7269f7c3f5213521d1285650",
       "upstream_note": "The unified source contains upstream main, the MLIR custom rules, the native Julia fixes and the recursive subcall tape changes."
     },
     "Enzyme-JAX": {
@@ -97,8 +97,8 @@
           "source": "StableHLO if/case reverse: keep adjoints of branch values in the branch"
         }
       ],
-      "commit": "e05fe09d2e4d45f462451ebb3763ae86db56bc8b",
-      "tree": "0bcb7488a87aaa03e75030687dd1894b69325619",
+      "commit": "3535a969c7d2ad7058c5f6d607f59980c997a8f0",
+      "tree": "15d8b4b19125d871fe734143b673797ce68ffd44",
       "superseded_by_upstream": [
         {
           "branch": "complex-zero-constant-folds",
