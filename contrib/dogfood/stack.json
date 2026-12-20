@@ -28,13 +28,13 @@
           "source": "LowerEnzymeCustomRulesToFunc: settle redundant hoisted caches before a split call captures its cache operands, keep a frozen cache layout's operands, and refuse to lower when symbol uses cannot be enumerated."
         }
       ],
-      "commit": "b1123088376133927a7a7369c66a5c94bc15d970",
-      "tree": "2b50b16b53924634200bf09e782537b9d499af30",
+      "commit": "e452194cc1a5193ea90d29b54c6a8039f12bf26d",
+      "tree": "e4bc7ed9d1f875b11095224f75e9be9effa2ed5a",
       "upstream_note": "The unified source contains upstream main, the MLIR custom rules, the native Julia fixes and the recursive subcall tape changes."
     },
     "Enzyme-JAX": {
       "upstream_url": "https://github.com/EnzymeAD/Enzyme-JAX.git",
-      "upstream_main": "c99d57801bfa56e3e38ab95b6d0de6d68abd0425",
+      "upstream_main": "628b9fa3b8bc258487abbdf73c4e879747c4e78e",
       "fork_url": "https://github.com/nsiccha/Enzyme-JAX.git",
       "inputs": [
         {
@@ -97,8 +97,8 @@
           "source": "StableHLO if/case reverse: keep adjoints of branch values in the branch"
         }
       ],
-      "commit": "d5fc4599a894935f06996f594638d745a5d80123",
-      "tree": "7ae25912724b3d2668bc91bee0186fb4fdda278b",
+      "commit": "236c4c74b0b8d45d0c02b18b2541b3077d12189e",
+      "tree": "63354ccf3758b13c135662d65ed0f6595796dca2",
       "superseded_by_upstream": [
         {
           "branch": "complex-zero-constant-folds",
