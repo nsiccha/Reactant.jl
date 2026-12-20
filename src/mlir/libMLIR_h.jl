@@ -26579,6 +26579,10 @@ function ReactantRocmDeviceGetGcnArchName(buffer, size, device_id)
     )::Cvoid
 end
 
+function ReactantHipSetDevice(device_id)
+    @ccall Reactant_jll.libReactantExtra.ReactantHipSetDevice(device_id::Int32)::Int32
+end
+
 function deviceDescriptionToString(device)
     @ccall Reactant_jll.libReactantExtra.deviceDescriptionToString(
         device::Ptr{DeviceDescription}
@@ -28001,6 +28005,18 @@ function reactantXLADeInit(lrt)
     @ccall Reactant_jll.libReactantExtra.reactantXLADeInit(
         lrt::Ptr{Ptr{LinkableRuntime}}
     )::Cvoid
+end
+
+function reactantXLAGetClient(lrtP)
+    @ccall Reactant_jll.libReactantExtra.reactantXLAGetClient(
+        lrtP::Ptr{Ptr{LinkableRuntime}}
+    )::Ptr{PjRtClient}
+end
+
+function reactantXLAGetDevice(lrtP)
+    @ccall Reactant_jll.libReactantExtra.reactantXLAGetDevice(
+        lrtP::Ptr{Ptr{LinkableRuntime}}
+    )::Cint
 end
 
 function reactantXLAExec(lrtP, modstr, argcnt, args, constcnt, consts)

@@ -437,7 +437,7 @@ Base.@nospecializeinfer function compile_mlir!(
 
             # Raise enabled but use default passes
             # TODO(#2240) remove redundant libdevice raise after fixing phase ordering
-            result = "canonicalize,llvm-to-memref-access,canonicalize,convert-llvm-to-cf,canonicalize,enzyme-lift-cf-to-scf,canonicalize,func.func(canonicalize-loops{speculate_partial_if=$(compile_options.speculate_partial_ifs)}),canonicalize-scf-for,canonicalize,libdevice-funcs-raise,canonicalize,affine-cfg,canonicalize,func.func(canonicalize-loops{speculate_partial_if=$(compile_options.speculate_partial_ifs)}),canonicalize,llvm-to-affine-access,canonicalize,delinearize-indexing,canonicalize,simplify-affine-exprs,affine-cfg,canonicalize,func.func(affine-loop-invariant-code-motion),canonicalize,sort-memory,func.func(kernelcast),raise-affine-to-stablehlo{strip_llvm_debuginfo=$(compile_options.strip_llvm_debuginfo) prefer_while_raising=false dump_failed_lockstep=$(DUMP_FAILED_LOCKSTEP[])},canonicalize,arith-raise{stablehlo=true}"
+            result = "canonicalize,llvm-to-memref-access,canonicalize,convert-llvm-to-cf,canonicalize,enzyme-lift-cf-to-scf,canonicalize,func.func(canonicalize-loops{speculate_partial_if=$(compile_options.speculate_partial_ifs)}),canonicalize-scf-for,canonicalize,libdevice-funcs-raise,canonicalize,affine-cfg,canonicalize,func.func(canonicalize-loops{speculate_partial_if=$(compile_options.speculate_partial_ifs)}),canonicalize,llvm-to-affine-access,canonicalize,delinearize-indexing,canonicalize,simplify-affine-exprs,affine-cfg,canonicalize,func.func(affine-loop-invariant-code-motion),canonicalize,sort-memory,func.func(kernelcast),raise-affine-to-stablehlo{strip_llvm_debuginfo=$(compile_options.strip_llvm_debuginfo) $(Reactant.raise_affine_to_stablehlo_options(compile_options.raise_options)) dump_failed_lockstep=$(DUMP_FAILED_LOCKSTEP[])},canonicalize,arith-raise{stablehlo=true}"
 
             if include_opts &&
                 compile_options.optimization_passes !== :after_enzyme &&
@@ -495,21 +495,10 @@ Base.@nospecializeinfer function compile_mlir!(
         [lower_enzymexla_linalg_pass, lower_enzymexla_math_pass, lower_comm_pass], ","
     )
 
-    # Expose kernel_call bodies to Enzyme as affine.parallel loops, wrapped in gpu_wrapper
-    # regions on GPU backends and run on the host otherwise. Each kernel_call becomes a
-    # jit_call running the kernel body, fuse-jit merges dependent jit_calls (symbol-dce
-    # erasing the functions it leaves uncalled), and each one is then inlined into a
-    # jit_region so that no jit_call reaches Enzyme. This mirrors the default raising
-    # sequence, stopping short of raise-affine-to-stablehlo so that the IR stays in
-    # affine/memref form.
     kernelad_gpu = backend == "cuda" || backend == "rocm"
     kernelad_pre_enzyme_passes = "mark-func-memory-effects,canonicalize,lower-kernel-to-polygeist{gpu-wrapper=$(kernelad_gpu)},fuse-jit,symbol-dce,jit-call-to-jit-region,llvm-to-memref-access,canonicalize,convert-llvm-to-cf,canonicalize,enzyme-lift-cf-to-scf,canonicalize,func.func(canonicalize-loops{speculate_partial_if=$(compile_options.speculate_partial_ifs)}),canonicalize-scf-for,canonicalize,libdevice-funcs-raise{remove_freeze=true},canonicalize,affine-cfg,canonicalize,func.func(canonicalize-loops{speculate_partial_if=$(compile_options.speculate_partial_ifs)}),canonicalize,llvm-to-affine-access,canonicalize,delinearize-indexing,canonicalize,simplify-affine-exprs,affine-cfg,canonicalize,func.func(affine-loop-invariant-code-motion),canonicalize,sort-memory,func.func(kernelcast),canonicalize,inline{default-pipeline=canonicalize inlining-threshold=4294967295 max-iterations=4},canonicalize,cse"
-    # Lower the affine atomics the reverse kernels accumulate with to enzyme atomics and
-    # outline each (differentiated) jit_region into a jit_call. On GPU backends, its
-    # gpu_wrappers run on XLA's stream and are lowered to kernel launches; on the host, the
-    # jit lowering compiles its parallel loops directly.
     kernelad_post_enzyme_passes = if kernelad_gpu
-        "lower-affine-atomic-rmw,canonicalize,jit-region-to-jit-call,lower-affine,convert-parallel-to-gpu1{block-size=256},symbol-dce,gpu-kernel-outlining,canonicalize,symbol-dce,convert-parallel-to-gpu2,lower-aligned-affine-accesses,lower-affine,parallel-serialization,symbol-dce,canonicalize,symbol-dce,arith-raise"
+        "lower-affine-atomic-rmw,canonicalize,jit-region-to-jit-call,lower-affine,convert-parallel-to-gpu1{block-size=256},symbol-dce,gpu-kernel-outlining,canonicalize,symbol-dce,convert-parallel-to-gpu2,lower-aligned-affine-accesses,lower-affine,parallel-serialization,symbol-dce,canonicalize,symbol-dce,arith-raise,gpu.module(demote-gpu-index-bitwidth)"
     else
         "lower-affine-atomic-rmw,canonicalize,jit-region-to-jit-call,symbol-dce,canonicalize,arith-raise"
     end
@@ -1094,6 +1083,17 @@ Base.@nospecializeinfer function compile_mlir!(
     use_shardy_partitioner = false
     result_shardings = missing
     if is_sharded && legal_to_run_shardy_passes
+        update_non_divisible =
+            compile_options.shardy_passes === :none || @something(
+                compile_options.update_non_divisible_input_output_shardings,
+                !(runtime isa Val{:IFRT}),
+            )
+        sdy_propagation_pipeline = if update_non_divisible
+            "sdy-propagation-pipeline"
+        else
+            "sdy-propagation-pipeline{update-non-divisible-input-output-shardings=false}"
+        end
+
         mod_copied = copy(mod)
 
         if compile_options.shardy_passes isa ShardyPropagationOptions
@@ -1102,7 +1102,7 @@ Base.@nospecializeinfer function compile_mlir!(
         else
             run_pass_pipeline!(
                 mod_copied,
-                join(["sdy-propagation-pipeline", "sdy-close-shardings"], ","),
+                join([sdy_propagation_pipeline, "sdy-close-shardings"], ","),
                 "sdy_prop_capture_res_shardings",
             )
         end
@@ -1133,7 +1133,7 @@ Base.@nospecializeinfer function compile_mlir!(
                 mod,
                 join(
                     [
-                        "sdy-propagation-pipeline",
+                        sdy_propagation_pipeline,
                         "sdy-close-shardings",
                         get_optimize_comms_passes(
                             compile_options.optimize_communications
@@ -1167,7 +1167,7 @@ Base.@nospecializeinfer function compile_mlir!(
                 mod,
                 join(
                     [
-                        "sdy-propagation-pipeline",
+                        sdy_propagation_pipeline,
                         "sdy-close-shardings",
                         get_optimize_comms_passes(
                             compile_options.optimize_communications
@@ -1356,7 +1356,7 @@ end
 
 function __add_mhlo_attributes_and_name!(mod::MLIR.IR.Module, f; kwargs...)
     fname = string(f)
-    length(fname) > 10 && (fname = fname[1:7] * "...")
+    length(fname) > 10 && (fname = first(fname, 7) * "...")
     __add_mhlo_attributes_and_name!(mod, fname; kwargs...)
     return nothing
 end
@@ -1435,6 +1435,7 @@ Reactant.@annotate "compile $(string(f))" function compile_xla(
     before_xla_optimizations::Bool=false,
     client=nothing,
     serializable::Bool=false,
+    return_hlo_modules::Bool=true,
     kwargs...,
 )
     client = client !== nothing ? client : XLA.default_backend()
@@ -1481,7 +1482,7 @@ Reactant.@annotate "compile $(string(f))" function compile_xla(
 
         if before_xla_optimizations
             exec = nothing
-            hlo_modules = XLA.HloModule(mod)
+            hlo_modules = return_hlo_modules ? XLA.HloModule(mod) : nothing
         else
             xla_compile_options = XLA.make_compile_options(;
                 device_id=if mlir_fn_res.is_sharded
@@ -1515,8 +1516,12 @@ Reactant.@annotate "compile $(string(f))" function compile_xla(
                     mlir_fn_res.num_partitions,
                 )
             end
-            hlo_modules = XLA.get_hlo_modules(exec)
-            hlo_modules = length(hlo_modules) == 1 ? only(hlo_modules) : hlo_modules
+            hlo_modules = if return_hlo_modules
+                mods = XLA.get_hlo_modules(exec)
+                length(mods) == 1 ? only(mods) : mods
+            else
+                nothing
+            end
         end
 
         # `MLIR.IR.Module` has no finalizer and XLA doesn't take ownership of it: destroy it
@@ -1552,7 +1557,7 @@ function compile(ctx, f, args; kwargs...)
     compile_options, kwargs = __get_compile_options_and_kwargs(; kwargs...)
 
     exec, _, mlir_fn_res, device, client, str = compile_xla(
-        ctx, f, args; compile_options, kwargs...
+        ctx, f, args; compile_options, kwargs..., return_hlo_modules=false
     )
     (; linear_args, seen_args, linear_results, preserved_args, concrete_result) =
         mlir_fn_res

@@ -26,7 +26,8 @@ const AGGRESSIVE_SUM_TO_CONV = Ref(false)
 const AGGRESSIVE_PROPAGATION = Ref(false)
 const DUS_SLICE_SIMPLIFY = Ref(true)
 const CONCATS_TO_DUS = Ref(false)
-const WHILE_UNROLL_THRESHOLD = Ref(4)
+# When set, overrides the default `unroll_threshold` of `CompileOptions`
+const WHILE_UNROLL_THRESHOLD = Ref{Union{Nothing,Int}}(nothing)
 const INTERPRETER_MAX_NUM_REWRITES = Ref(-1)
 const INTERPRETER_MAX_ITERATIONS = Ref(-1)
 
@@ -85,7 +86,7 @@ function optimization_passes(
 
     options = MLIR.API.EnzymeXLATransformPassesOptions(
         compile_options.max_constant_threshold,          # max_constant_threshold
-        WHILE_UNROLL_THRESHOLD[],                        # while_unroll_threshold
+        Int64(compile_options.unroll_threshold),         # while_unroll_threshold
         _propagate_direction(compile_options.reshape_propagate),   # reshape_propagate
         _propagate_direction(compile_options.transpose_propagate), # transpose_propagate
         compile_options.no_nan,                          # no_nan
@@ -867,11 +868,13 @@ function __get_compile_options_and_kwargs(;
     max_constant_threshold::Int=1024,
     raise::Union{Bool,String}=false,
     raise_first::Bool=false,
+    raise_options::Reactant.RaiseOptions=Reactant.RaiseOptions(),
     legalize_chlo_to_stablehlo::Bool=false,
     cudnn_hlo_optimize::Bool=false,
     shardy_passes::Union{Symbol,ShardyPropagationOptions}=:post_sdy_propagation,
     optimize_then_pad::Bool=true,
     optimize_communications::Union{Bool,OptimizeCommunicationOptions}=true,
+    update_non_divisible_input_output_shardings::Union{Nothing,Bool}=nothing,
     assert_nonallocating::Bool=false,
     donated_args::Symbol=:auto,
     sync::Bool=false,
@@ -895,11 +898,13 @@ function __get_compile_options_and_kwargs(;
             max_constant_threshold,
             raise,
             raise_first,
+            raise_options,
             legalize_chlo_to_stablehlo,
             cudnn_hlo_optimize,
             shardy_passes,
             optimize_then_pad,
             optimize_communications,
+            update_non_divisible_input_output_shardings,
             assert_nonallocating,
             donated_args,
             sync,

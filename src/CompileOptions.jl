@@ -108,6 +108,35 @@ sharding propagation, see the
 end
 
 """
+    RaiseOptions
+
+Options forwarded to the `raise-affine-to-stablehlo` pass. They are only used by the
+default raising pipeline, i.e. when `raise=true` (a custom pipeline given as a `String`
+to `raise` ignores them).
+
+## Options
+
+  - `prefer_while_raising::Bool`: raise loops with a sequential dependence to
+    `stablehlo.while` instead of unrolling them. Keeping the loop rolled makes the module
+    size (and compile time) independent of the trip count, at the cost of possibly slower
+    or more memory hungry code. (Default: `false`).
+  - `unroll_budget::Int`: when `prefer_while_raising` is `false`, a loop with constant
+    bounds is still raised to `stablehlo.while` instead of being unrolled if its unrolled
+    op count would exceed this budget. `-1` disables the budget. (Default: `65536`).
+  - `enable_lockstep_for::Bool`: whether to enable lockstep raising of `for` loops.
+    (Default: `true`).
+"""
+@kwdef struct RaiseOptions
+    prefer_while_raising::Bool = false
+    unroll_budget::Int = 65536
+    enable_lockstep_for::Bool = true
+end
+
+function raise_affine_to_stablehlo_options(options::RaiseOptions)
+    return join(["$(f)=$(getfield(options, f))" for f in fieldnames(RaiseOptions)], " ")
+end
+
+"""
     CompileOptions
 
 Fine-grained control over the compilation options for the Reactant compiler.
@@ -151,6 +180,8 @@ Fine-grained control over the compilation options for the Reactant compiler.
     activated if the inputs are sharded.
   - `raise_first`: If `true`, the raising pass will be run before the optimization passes.
     Defaults to `false`.
+  - `raise_options`: [`RaiseOptions`](@ref) forwarded to the `raise-affine-to-stablehlo`
+    pass. Only used when `raise=true`.
 
 ## Dialect Specific Options
 
@@ -178,6 +209,15 @@ Fine-grained control over the compilation options for the Reactant compiler.
     non-divisible sharding axes) is applied. Defaults to `true`. _(Only for Sharded Inputs)_
   - `optimize_communications`: If `true`, additional passes for optimizing communication
     in sharded computations will be run. Defaults to `true`. _(Only for Sharded Inputs)_
+  - `update_non_divisible_input_output_shardings`: Whether Shardy's textual
+    `sdy-propagation-pipeline` (`:post_sdy_propagation`, `:to_mhlo_shardings`) truncates
+    non-divisible input and output shardings to evenly divisible sub-axes. Defaults to
+    `nothing`, which disables truncation (`false`) on IFRT (where padded shards are
+    supported) and keeps truncation enabled (`true`) on PJRT. Has no effect for
+    `shardy_passes = :none` (where XLA runs propagation) or `ShardyPropagationOptions`
+    (which delegates to `MLIR.API.addSdyPropagationPipeline` using Shardy's default
+    `true`; explicitly passing `false` with `ShardyPropagationOptions` throws an
+    `ArgumentError`). _(Only for Sharded Inputs)_
 
 ## Julia Codegen Options
 
@@ -227,6 +267,9 @@ Fine-grained control over the compilation options for the Reactant compiler.
     folds such an op only when a non-splat operand dies with it. (Default: `1024`).
   - `disable_licm_optimization_passes`: Disables the Loop Invariant Code Motion (LICM)
     optimization passes. (Default: `false`).
+  - `unroll_threshold`: Maximum trip count of a `stablehlo.while` loop that will be
+    fully unrolled by the `while_unroll` pattern. (Default:
+    `Reactant.Compiler.WHILE_UNROLL_THRESHOLD[]` if set, otherwise `4`).
   - `loop_unswitch_threshold`: Threshold passed to the `loop_unswitch` pattern inside the
     LICM pass group. A negative value disables the pattern entirely. (Default: `10`).
   - `excluded_passes`: A list of pass base-names (e.g. `["loop_unswitch"]`) that should be
@@ -258,6 +301,7 @@ struct CompileOptions
     # Raising options
     raise::Union{Bool,String}
     raise_first::Bool
+    raise_options::RaiseOptions
     # dialect specific options
     legalize_chlo_to_stablehlo::Bool
     # backend specific options
@@ -268,6 +312,7 @@ struct CompileOptions
     shardy_passes::Union{Symbol,ShardyPropagationOptions}
     optimize_then_pad::Bool
     optimize_communications::Union{Bool,OptimizeCommunicationOptions}
+    update_non_divisible_input_output_shardings::Union{Nothing,Bool}
     # triton_options
     raise_triton_custom_call::Bool
     lower_triton::Bool
@@ -285,6 +330,7 @@ struct CompileOptions
     disable_dot_formation_passes::Bool
     max_reused_const_prop_size::Int
     disable_licm_optimization_passes::Bool
+    unroll_threshold::Int
     loop_unswitch_threshold::Int
     excluded_passes::Vector{String}
     disable_reduce_slice_fusion_passes::Bool
@@ -309,12 +355,14 @@ function CompileOptions(;
     max_constant_threshold::Int=1024,
     raise::Union{Bool,String}=false,
     raise_first::Bool=false,
+    raise_options::RaiseOptions=RaiseOptions(),
     legalize_chlo_to_stablehlo::Bool=false,
     cudnn_hlo_optimize::Bool=false,
     comm_options::CommOptions=CommOptions(),
     shardy_passes::Union{Symbol,ShardyPropagationOptions}=:post_sdy_propagation,
     optimize_then_pad::Bool=true,
     optimize_communications::Union{Bool,OptimizeCommunicationOptions}=true,
+    update_non_divisible_input_output_shardings::Union{Nothing,Bool}=nothing,
     assert_nonallocating::Bool=false,
     donated_args::Symbol=:auto,
     sync::Bool=false,
@@ -326,6 +374,7 @@ function CompileOptions(;
     disable_dot_formation_passes::Bool=false,
     max_reused_const_prop_size::Int=1024,
     disable_licm_optimization_passes::Bool=false,
+    unroll_threshold::Int=something(Compiler.WHILE_UNROLL_THRESHOLD[], 4),
     loop_unswitch_threshold::Int=10,
     excluded_passes::Vector{String}=String[],
     disable_reduce_slice_fusion_passes::Bool=false,
@@ -368,6 +417,15 @@ function CompileOptions(;
 
     if shardy_passes isa Symbol
         @assert shardy_passes in [:none, :to_mhlo_shardings, :post_sdy_propagation]
+    elseif shardy_passes isa ShardyPropagationOptions &&
+        update_non_divisible_input_output_shardings === false
+        throw(
+            ArgumentError(
+                "`update_non_divisible_input_output_shardings=false` is not supported " *
+                "when `shardy_passes` is a `ShardyPropagationOptions` because " *
+                "`MLIR.API.addSdyPropagationPipeline` does not expose this option.",
+            ),
+        )
     end
 
     return CompileOptions(
@@ -380,12 +438,14 @@ function CompileOptions(;
         max_constant_threshold,
         raise,
         raise_first,
+        raise_options,
         legalize_chlo_to_stablehlo,
         cudnn_hlo_optimize,
         comm_options,
         shardy_passes,
         optimize_then_pad,
         optimize_communications,
+        update_non_divisible_input_output_shardings,
         raise_triton_custom_call,
         lower_triton,
         assert_nonallocating,
@@ -399,6 +459,7 @@ function CompileOptions(;
         disable_dot_formation_passes,
         max_reused_const_prop_size,
         disable_licm_optimization_passes,
+        unroll_threshold,
         loop_unswitch_threshold,
         excluded_passes,
         disable_reduce_slice_fusion_passes,
@@ -441,12 +502,14 @@ function __compile_options_with_reversed_propagation(compile_options::CompileOpt
         compile_options.max_constant_threshold,
         compile_options.raise,
         compile_options.raise_first,
+        compile_options.raise_options,
         compile_options.legalize_chlo_to_stablehlo,
         compile_options.cudnn_hlo_optimize,
         compile_options.comm_options,
         compile_options.shardy_passes,
         compile_options.optimize_then_pad,
         compile_options.optimize_communications,
+        compile_options.update_non_divisible_input_output_shardings,
         compile_options.raise_triton_custom_call,
         compile_options.lower_triton,
         compile_options.assert_nonallocating,
@@ -460,6 +523,7 @@ function __compile_options_with_reversed_propagation(compile_options::CompileOpt
         compile_options.disable_dot_formation_passes,
         compile_options.max_reused_const_prop_size,
         compile_options.disable_licm_optimization_passes,
+        compile_options.unroll_threshold,
         compile_options.loop_unswitch_threshold,
         compile_options.excluded_passes,
         compile_options.disable_reduce_slice_fusion_passes,
@@ -489,12 +553,14 @@ function __compile_options_with_updated_sync(compile_options::CompileOptions, sy
         compile_options.max_constant_threshold,
         compile_options.raise,
         compile_options.raise_first,
+        compile_options.raise_options,
         compile_options.legalize_chlo_to_stablehlo,
         compile_options.cudnn_hlo_optimize,
         compile_options.comm_options,
         compile_options.shardy_passes,
         compile_options.optimize_then_pad,
         compile_options.optimize_communications,
+        compile_options.update_non_divisible_input_output_shardings,
         compile_options.raise_triton_custom_call,
         compile_options.lower_triton,
         compile_options.assert_nonallocating,
@@ -508,6 +574,7 @@ function __compile_options_with_updated_sync(compile_options::CompileOptions, sy
         compile_options.disable_dot_formation_passes,
         compile_options.max_reused_const_prop_size,
         compile_options.disable_licm_optimization_passes,
+        compile_options.unroll_threshold,
         compile_options.loop_unswitch_threshold,
         compile_options.excluded_passes,
         compile_options.disable_reduce_slice_fusion_passes,
