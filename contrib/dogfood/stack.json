@@ -4,7 +4,7 @@
   "repositories": {
     "Enzyme": {
       "upstream_url": "https://github.com/EnzymeAD/Enzyme.git",
-      "upstream_main": "99ffcd64c3555e4cc5c6926bf39842af50988ea3",
+      "upstream_main": "803c6c035b66727ae26e0a37249e4fe6ecbf3c98",
       "fork_url": "https://github.com/nsiccha/Enzyme.git",
       "inputs": [
         {
@@ -19,7 +19,7 @@
         },
         {
           "branch": "dogfood",
-          "commit": "d5d9fb39857a1eb93ce69bafaa220353b3f0a0d6",
+          "commit": "94b7ce5edbdada025d98587a16456e4e1868802b",
           "source": "Enzyme.jl selects the native library by its exact source commit on dogfood."
         },
         {
@@ -28,13 +28,13 @@
           "source": "LowerEnzymeCustomRulesToFunc: settle redundant hoisted caches before a split call captures its cache operands, keep a frozen cache layout's operands, and refuse to lower when symbol uses cannot be enumerated."
         }
       ],
-      "commit": "501f7424c86a6f737f0415bba296b0fcf77a2b73",
-      "tree": "f87a8966e5c29e0d9030637ea734d75ef237258d",
+      "commit": "02be543f7e8bc66e16e5ee30c908b0e551c8e745",
+      "tree": "1c44b05df5ce13479325711cde26bfa30f579777",
       "upstream_note": "The unified source contains upstream main, the MLIR custom rules, the native Julia fixes and the recursive subcall tape changes."
     },
     "Enzyme-JAX": {
       "upstream_url": "https://github.com/EnzymeAD/Enzyme-JAX.git",
-      "upstream_main": "0d0f49a5da4f77ef15b628632f527e52da63bcf3",
+      "upstream_main": "c99d57801bfa56e3e38ab95b6d0de6d68abd0425",
       "fork_url": "https://github.com/nsiccha/Enzyme-JAX.git",
       "inputs": [
         {
@@ -97,8 +97,8 @@
           "source": "StableHLO if/case reverse: keep adjoints of branch values in the branch"
         }
       ],
-      "commit": "976efe4d924ae9ac6e8d97a2abc2459e909dfa64",
-      "tree": "f1d4f0866d41b8d2f75f669c66a014bc77da2fde",
+      "commit": "e05fe09d2e4d45f462451ebb3763ae86db56bc8b",
+      "tree": "0bcb7488a87aaa03e75030687dd1894b69325619",
       "superseded_by_upstream": [
         {
           "branch": "complex-zero-constant-folds",
@@ -138,7 +138,7 @@
     },
     "Reactant.jl": {
       "upstream_url": "https://github.com/EnzymeAD/Reactant.jl.git",
-      "upstream_main": "24da87b48becfa45da68236ae6acfafe7e4b06ee",
+      "upstream_main": "442c6822434ff24883bdbfce0691749b80c67b13",
       "fork_url": "https://github.com/nsiccha/Reactant.jl.git",
       "inputs": [
         {
@@ -208,20 +208,20 @@
     },
     "Enzyme.jl": {
       "upstream_url": "https://github.com/EnzymeAD/Enzyme.jl.git",
-      "upstream_main": "1ec10f8b3f9f8c8bf560f169e472f79659ca4b91",
+      "upstream_main": "1c23303bb720447fd3172b3f71ad28de1c89fe96",
       "fork_url": "https://github.com/nsiccha/Enzyme.jl.git",
       "inputs": [
         {
           "branch": "dogfood",
-          "commit": "cba2113d0b5784140f75fc672e22e484c8f70580",
-          "source": "Enzyme.jl 0.13.223 and EnzymeCore 0.8.29 with LLVM.jl 10 support."
+          "commit": "6bd174144bbc2c119999ca0a3740162cda256e7a",
+          "source": "Enzyme.jl 0.13.224 and EnzymeCore 0.8.30 with LLVM.jl 10 support."
         }
       ],
-      "commit": "cba2113d0b5784140f75fc672e22e484c8f70580",
-      "tree": "9daf9b66ba765d3f8218caabf07be2645e069180",
+      "commit": "6bd174144bbc2c119999ca0a3740162cda256e7a",
+      "tree": "a928135e9f2d9cbc967f6bb986c7919c85498d09",
       "native_artifact": "Enzyme_jll 0.0.312+0 with the native build selected by deps/dogfood_libenzyme.toml at this Enzyme.jl commit.",
-      "selection_note": "The opt-in test pin includes the same_or_one fix for the batch width of a StackedBatchDuplicated in Vector Mode AD.",
-      "native_source": "80686675b459439312697e140c94f3286cb2def0"
+      "selection_note": "The opt-in test pin includes the fixes for inlining math functions after differentiation and for branches that forward references to separate readers.",
+      "native_source": "f281abbb2fef42819ac1bcd2f1d990cca2918fa6"
     },
     "StaticArrays.jl": {
       "fork_url": "https://github.com/nsiccha/StaticArrays.jl.git",
@@ -261,7 +261,7 @@
     }
   ],
   "refreshed": {
-    "date": "2026-12-12",
+    "date": "2026-12-19",
     "source": "Upstream main and audited fork topics"
   }
 }
