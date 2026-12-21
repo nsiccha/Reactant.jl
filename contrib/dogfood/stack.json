@@ -138,7 +138,7 @@
     },
     "Reactant.jl": {
       "upstream_url": "https://github.com/EnzymeAD/Reactant.jl.git",
-      "upstream_main": "442c6822434ff24883bdbfce0691749b80c67b13",
+      "upstream_main": "034df630730be859d60e4d97cd176f524ad748d0",
       "fork_url": "https://github.com/nsiccha/Reactant.jl.git",
       "inputs": [
         {
