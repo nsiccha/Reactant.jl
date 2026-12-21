@@ -57,7 +57,10 @@ else
         ci === nothing && return default
         world = wvc.worlds.min_world
         holds(ci, mi, world) && return ci
-        ci.max_world == typemax(UInt) && (ci.max_world = world - 1)
+        # GPUCompiler 2.30+ caps Julia 1.10 cache entries below typemax(UInt).
+        # Clip stale callers too, or the next lookup can return the same entry
+        # after inference refreshes the dependencies for this MethodInstance.
+        ci.max_world = min(ci.max_world, world - 1)
         return default
     end
     function CC.haskey(wvc::CC.WorldView{CheckedCache}, mi::Core.MethodInstance)

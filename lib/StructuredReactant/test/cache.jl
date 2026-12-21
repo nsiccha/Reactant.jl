@@ -88,6 +88,12 @@ end
     leaf_changed = resolve(CacheCases.leaf_parent)
     @test leaf_changed.ci !== helper_changed.ci
     @test leaf_changed.ci.rettype === Float32
+    @static if VERSION < v"1.11-"
+        # The old entries must still cover their original worlds, but neither
+        # may be selected again after the corresponding redefinition.
+        @test leaf.world <= leaf.ci.max_world < helper_changed.world
+        @test helper_changed.world <= helper_changed.ci.max_world < leaf_changed.world
+    end
 
     # Cleanup runs in the compiler world, but a two-argument call can refer to
     # a global first defined in the user's later world.
